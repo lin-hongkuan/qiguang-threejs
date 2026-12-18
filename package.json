@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "lucide": "^1.94.0",
+    "three": "^0.187.0"
+  },
+  "name": "qiguang",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.cjs"
+  }
+}
