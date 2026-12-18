@@ -1,5 +1,5 @@
 // 以米为单位的成年住户。对各水平截面插值，分别塑造头面、衣褶、四肢和鞋履。
-// 方向为 +Z。静态几何以顶点色合批，躯干、头部和眼睛可独立动画。
+// 方向为 +Z。静态几何以顶点色合批，躯干、头部、肩肘关节和眼睛可独立动画。
 export function resident(T) {
   const root = new T.Group(),
     upper = new T.Group(),
@@ -171,8 +171,8 @@ export function resident(T) {
     (a, y) => 0.022 * Math.sin(9 * a + 4 * y),
   );
   loft(hem, [
-    [0.962, 0.179, 0.128],
-    [0.978, 0.18, 0.129],
+    [0.962, 0.18, 0.128],
+    [0.98, 0.186, 0.132],
   ]);
   loft(skin, [
     [1.386, 0.071, 0.065],
@@ -189,7 +189,37 @@ export function resident(T) {
     [0.064, 1.414, 0.033],
   );
   ball(gold, 0, 1.285, 0.145, 0.011, 0.014, 0.004);
+  // 撞色圆领滚边和玉石吊坠。
+  loft(
+    hem,
+    [
+      [1.408, 0.095, 0.075],
+      [1.416, 0.089, 0.071],
+      [1.421, 0.067, 0.062],
+      [1.4215, 0.05, 0.047],
+    ],
+    28,
+  );
+  ball(0x327b65, 0, 1.285, 0.148, 0.008, 0.01, 0.003);
+  line(
+    0xec9c65,
+    0.0016,
+    [-0.125, 0.976, 0.097],
+    [0, 0.976, 0.131],
+    [0.125, 0.976, 0.097],
+  );
+  finish(upper, [0, 0.97, 0]);
+  upper.position.y = 0.97;
+
+  const arms = [];
   for (let s of [-1, 1]) {
+    const shoulder = new T.Group(),
+      elbow = new T.Group();
+    upper.add(shoulder);
+    shoulder.add(elbow);
+    shoulder.position.set(s * 0.175, 0.36, 0);
+    elbow.position.set(s * 0.054, -0.268, 0);
+    arms.push({ shoulder, elbow });
     // 不对称垂臂，腕部前移
     const x = 0.222 * s,
       z = s < 0 ? 0.093 : 0.048;
@@ -206,19 +236,38 @@ export function resident(T) {
       [1.18, 0.064, 0.073, x, -0.009],
     ]);
     loft(skin, [
-      [0.827, 0.024, 0.032, x, z],
-      [0.88, 0.025, 0.033, x, z * 0.93],
-      [1, 0.039, 0.047, x + s * 0.007, z * 0.38],
       [1.062, 0.042, 0.05, x + s * 0.007, 0],
       [1.106, 0.039, 0.044, x, -0.012],
       [1.18, 0.047, 0.052, x, -0.012],
+    ]);
+    ball(skin, s * 0.229, 1.062, 0, 0.043, 0.045, 0.05, 0, 12);
+    // 在袖管上做细条缝线。肩与肘的旋转中心位于各自的截面内部。
+    loft(0xdf703d, [
+      [1.149, 0.062, 0.071, x, -0.007],
+      [1.152, 0.062, 0.071, x, -0.007],
+    ]);
+    finish(shoulder, [s * 0.175, 1.33, 0]);
+    loft(skin, [
+      [0.827, 0.024, 0.032, x, z],
+      [0.88, 0.025, 0.033, x, z * 0.93],
+      [1, 0.039, 0.047, x + s * 0.007, z * 0.38],
+      [1.045, 0.042, 0.048, x + s * 0.007, 0.005],
+      [1.062, 0.038, 0.046, x + s * 0.007, 0],
     ]);
     if (s < 0) {
       loft(fold, [
         [0.866, 0.028, 0.036, x, z * 0.93],
         [0.895, 0.03, 0.038, x, z * 0.9],
       ]);
-      ball(0x15202e, x - 0.027, 0.88, z * 0.92, 0.009, 0.022, 0.023);
+      ball(gold, x - 0.026, 0.88, z * 0.92, 0.009, 0.023, 0.024);
+      ball(0x15202e, x - 0.029, 0.88, z * 0.92, 0.009, 0.021, 0.022);
+      line(
+        0x81ffe1,
+        0.0016,
+        [x - 0.037, 0.894, z * 0.92],
+        [x - 0.038, 0.88, z * 0.92],
+        [x - 0.037, 0.88, z * 0.92 + 0.01],
+      );
     }
     loft(skin, [
       [0.753, 0.016, 0.033, x - 0.006 * s, z + 0.012],
@@ -245,9 +294,8 @@ export function resident(T) {
       [x - 0.016 * s, 0.786, z + 0.045],
       [x - 0.027 * s, 0.754, z + 0.05],
     );
+    finish(elbow, [s * 0.229, 1.062, 0]);
   }
-  finish(upper, [0, 0.97, 0]);
-  upper.position.y = 0.97;
   // 颌、颧骨、额头及鼻梁
   loft(
     skin,
@@ -269,7 +317,8 @@ export function resident(T) {
     [1.519, 0.009, 0.005, 0, 0.087],
     [1.527, 0.012, 0.012, 0, 0.09],
     [1.537, 0.008, 0.009, 0, 0.086],
-    [1.566, 0.006, 0.007, 0, 0.081],
+    [1.555, 0.006, 0.005, 0, 0.081],
+    [1.574, 0.008, 0.002, 0, 0.082],
   ]);
   for (const s of [-1, 1]) {
     ball(skin, s * 0.074, 1.533, 0, 0.011, 0.023, 0.015);
@@ -283,7 +332,15 @@ export function resident(T) {
       [s * 0.05, 1.573, 0.064],
     );
     ball(blush, s * 0.007, 1.523, 0.096, 0.003, 0.002, 0.002);
+    // 雀斑直接贴合颧骨表面。
+    for (let j = 0; j < 4; j++) {
+      const x = 0.031 + j * 0.004,
+        y = 1.535 + 0.002 * Math.sin(8 * j + s);
+      const z = 0.005 + 0.0815 * Math.sqrt(1 - (x / 0.071) ** 2);
+      ball(0xb57b58, s * x, y, z, 0.0011, 0.00085, 0.001, 0, 6);
+    }
   }
+  const lipStart = pos.length;
   line(
     lip,
     0.0027,
@@ -292,6 +349,7 @@ export function resident(T) {
     [0.018, 1.504, 0.082],
   );
   ball(0xd0725a, 0, 1.496, 0.085, 0.012, 0.003, 0.002);
+  const lipEnd = pos.length;
   // 低发髻、斜刘海、鬓发
   ball(hair, 0, 1.59, -0.028, 0.084, 0.105, 0.083, 0, 24);
   ball(hair, 0, 1.637, -0.002, 0.081, 0.063, 0.088, 0, 24);
@@ -320,6 +378,11 @@ export function resident(T) {
   }
   finish(head, [0, 1.45, 0]);
   head.position.y = 0.48;
+  const face = head.children.find((child) => child.isMesh).geometry.attributes
+    .position;
+  const lips = face.array.slice(lipStart, lipEnd);
+  let previousRaise = 0;
+
   for (const s of [-1, 1]) {
     ball(cream, s * 0.03, 1.552, 0.076, 0.014, 0.006, 0.004);
     ball(hair, s * 0.032, 1.552, 0.08, 0.0057, 0.006, 0.0026);
@@ -334,11 +397,50 @@ export function resident(T) {
   }
   finish(eyes, [0, 1.552, 0]);
   eyes.position.y = 0.102;
+  // 接收离散告警状态。使用秒作为时间基准，重复设置同一状态不会重启动画。
+  let alarm = false,
+    phase = 0,
+    last = 0;
+  root.userData.signal = (enabled) => {
+    alarm = !!enabled;
+  };
   root.userData.animate = (t) => {
+    const dt = Math.max(0, t - last);
+    last = t;
+    phase = T.MathUtils.clamp(phase + (alarm ? 1.55 : -1.25) * dt, 0, 1);
+    const raise = phase * phase * (3 - 2 * phase);
+    // 由微笑转为抿嘴求助，仍沿用同一个面部网格。
+    if (raise !== previousRaise) {
+      for (let i = 0; i < lips.length; i += 3) {
+        const u = lips[i] / 0.018;
+        face.array[lipStart + i + 1] = lips[i + 1] - 0.006 * raise * u * u;
+      }
+      face.clearUpdateRanges();
+      face.addUpdateRange(lipStart, lips.length);
+      face.needsUpdate = true;
+      previousRaise = raise;
+    }
+    const wave = Math.sin(5.6 * t) * raise;
+    arms[0].shoulder.rotation.set(-0.03, 0, -0.061 + 0.025 * Math.sin(t * 1.1));
+    arms[0].elbow.rotation.set(-0.24 - 0.16 * raise, -0.37, 0.14);
+    arms[1].shoulder.rotation.set(
+      -0.135 - 0.2 * raise,
+      0,
+      0.04 + 1.53 * raise + 0.075 * wave,
+    );
+    arms[1].elbow.rotation.set(
+      -0.11 + 0.24 * raise,
+      0.35 + 0.9 * raise,
+      -0.035 + 1.61 * raise + 0.38 * wave,
+      "ZYX",
+    );
+
     upper.scale.y = 1 + 0.004 * Math.sin(t * 1.65);
-    upper.rotation.z = 0.012 * Math.sin(0.78 * t);
+    upper.rotation.z = -0.024 + 0.04 * raise + 0.012 * Math.sin(0.78 * t);
+    upper.rotation.y = 0.058 * Math.sin(0.71 * t) - 0.08 * raise;
     head.rotation.y = 0.18 * Math.sin(0.57 * t);
-    head.rotation.x = 0.044 + 0.04 * Math.sin(t * 0.92);
+    head.rotation.x = 0.044 + 0.04 * Math.sin(t * 0.92) - 0.29 * raise;
+    head.rotation.z = 0.03 * Math.sin(0.52 * t) - 0.045 * raise;
     eyes.scale.y = Math.min(1, 0.05 + Math.abs((t % 4.7) - 2.7) * 13);
   };
   return root;

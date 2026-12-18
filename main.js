@@ -9,6 +9,7 @@ import {
   Wind,
   Leaf,
   Lightbulb,
+  Route,
   Boxes,
   Sun,
   RotateCcw,
@@ -44,8 +45,8 @@ const sun = new T.DirectionalLight(0xffedd3, 2),
   sky = new T.HemisphereLight(0xfffaff, 0xc5c1ae, 1.8);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
-  left: -12,
-  right: 12,
+  left: -15,
+  right: 15,
   top: 12,
   bottom: -12,
   near: 0.1,
@@ -164,15 +165,76 @@ function plant(x, y, z, s) {
   }
 }
 // 场地、步道、植被
-box(0, -0.62, 0, 16.6, 0.6, 12.6, 0xf4efde, 0.23);
-box(0, -0.34, 0, 16.52, 0.18, 12.52, 0x95b571, 0.09);
-box(0, -0.16, 0, 12.4, 0.32, 8.4, 0xd1c7af, 0.04);
-for (let i = 0; i < 4; i++)
-  box(0, -0.05 - i * 0.05, 4.42 + i * 0.48, 2.1, 0.1, 0.43, white, 0.025);
+box(-2, -0.62, 0, 20.6, 0.6, 12.6, 0xf4efde, 0.23);
+box(-2, -0.34, 0, 20.52, 0.18, 12.52, 0x95b571, 0.09);
+box(-2, -0.16, 0, 16.4, 0.32, 8.4, 0xd1c7af, 0.04);
+// 平缓入户坡道与防滑纹，室外地坪 -0.25 m
+{
+  const rise = 0.25,
+    run = 2.05,
+    angle = Math.atan2(rise, run),
+    length = Math.hypot(rise, run);
+  box(0, -0.167, 5.225, 2.1, 0.084, length, 0xe8e5d8, 0.01).rotation.x = angle;
+  for (let i = 0; i < 14; i++) {
+    const f = (i + 0.5) / 14;
+    box(
+      0,
+      -rise * f + 0.002,
+      4.2 + run * f,
+      2.068,
+      0.004,
+      0.012,
+      0xbabaae,
+    ).rotation.x = angle;
+    box(
+      0,
+      -0.25 + rise * (1 - f) * 0.5 - 0.025,
+      4.2 + run * f,
+      2.04,
+      Math.max(0.008, rise * (1 - f) - 0.049),
+      0.146,
+      0x9f9986,
+    );
+  }
+  for (let x of [-1.035, 1.035]) {
+    box(x, -0.108, 5.225, 0.047, 0.048, length, 0xbcb9a4, 0.008).rotation.x =
+      angle;
+    for (let z of [4.32, 5.12, 6.09]) {
+      let y = (-(z - 4.2) * rise) / run;
+      cyl(x, y + 0.396, z, 0.018, 0.801, dark);
+      cyl(x, y + 0.027, z, 0.052, 0.054, dark);
+    }
+    rod([x, 0.797, 4.286], [x, 0.566, 6.179], 0.032, oak);
+  }
+}
 for (let i = 0; i < 8; i++)
-  box(6.95, -0.214, -3.1 + i * 0.97, 1.05, 0.08, 0.8, 0xe9e4cd, 0.05);
+  box(
+    i === 7 ? 7.12 : 6.95,
+    -0.214,
+    -3.1 + i * 0.97,
+    i === 7 ? 0.79 : 1.05,
+    0.08,
+    0.8,
+    0xe9e4cd,
+    0.04,
+  );
+box(3.72, -0.226, 5.01, 4.642, 0.073, 1.585, 0x705642);
 for (let i = 0; i < 21; i++)
-  box(3.72, -0.126, 4.24 + i * 0.077, 4.7, 0.13, 0.073, oak);
+  box(
+    3.72,
+    -0.126,
+    4.24 + i * 0.077,
+    4.7,
+    0.13,
+    0.073,
+    [oak, 0xb27749, 0xc18754][i % 3],
+  );
+// 露台边侧低护栏，留出正面观景视线
+for (let x of [1.439, 6.007]) {
+  for (let z of [4.28, 5.016, 5.74]) box(x, 0.333, z, 0.045, 0.79, 0.045, dark);
+  for (let y of [0.172, 0.4, 0.629]) box(x, y, 5.01, 0.024, 0.023, 1.492, dark);
+  box(x, 0.749, 5.01, 0.083, 0.052, 1.562, oak, 0.013);
+}
 function tree(x, z, s) {
   cyl(x, s * 0.65 - 0.25, z, 0.075 * s, 1.4 * s, 0x694831, 0.13 * s);
   for (let i = 0; i < 10; i++) {
@@ -194,38 +256,56 @@ function tree(x, z, s) {
   }
 }
 for (let a of [
-  [-7, 3, 1.1],
-  [-7, -3.6, 1.5],
-  [-5, -5, 1.1],
-  [6.9, -4.86, 1.42],
+  [-11, 3, 1.1],
+  [-11.33, -3.6, 1.22],
+  [-5, -5.44, 1.05],
+  [7.13, -5.13, 1.27],
   [7.36, 5.35, 0.86],
-  [2, -5.25, 1.3],
+  [2, -5.4, 1.14],
 ])
   tree(...a);
 for (let i = 0; i < 110; i++) {
-  let x = rand() * 15 - 7.5,
+  let x = rand() * 19 - 11.5,
     z = i < 45 ? -5.35 : i < 73 ? 5.39 : rand() * 10 - 5;
-  if (i >= 73) x = -7.42;
+  if (i >= 73) x = -11.56;
   if (z > 4 && x > -1.6 && x < 6.5) continue;
-  let s = 0.17 + 0.34 * rand();
+  let s = 0.17 + 0.34 * rand(),
+    centerZ = z + rand() * 0.47;
   mesh(
     new T.DodecahedronGeometry(s, 0),
     [0x45815a, 0x7c9e42, 0xb3c557][i % 3],
     x,
     -0.13,
-    z + rand() * 0.56,
+    centerZ,
   );
   if (i % 3 === 0)
-    for (let j = 0; j < 5; j++)
-      oval(
-        x + rand() * 0.4 - 0.2,
-        s - 0.12,
-        z + 0.22 + rand() * 0.18,
-        0.052,
-        0.065,
-        0.05,
-        j % 2 ? white : 0xffae50,
+    for (let j = 0; j < 5; j++) {
+      const a = j * 2.4,
+        dx = 0.54 * s * Math.cos(a),
+        dz = 0.54 * s * Math.sin(a);
+      const flower = mesh(
+        new T.IcosahedronGeometry(0.061, 0),
+        [white, 0xffae50, 0xe97b4c][(i / 3) % 3],
+        x + dx,
+        s * 0.786 - 0.126,
+        centerZ + dz,
       );
+      flower.scale.y = 0.85;
+    }
+}
+// 低矮庭院边界及花坛
+for (const [x, z, w, d] of [
+  [-6.638, 6.089, 9.995, 0.097],
+  [-2, -6.054, 19.93, 0.094],
+  [-12.07, 0, 0.095, 11.95],
+  [8.07, 0, 0.095, 11.95],
+]) {
+  box(x, -0.151, z, w, 0.198, d, 0xad9977);
+  box(x, -0.036, z, w + 0.026, 0.04, d + 0.026, 0xeee3ca);
+}
+for (let i = 0; i < 13; i++) {
+  const x = -9.88 + i * 0.628;
+  box(x, -0.211, 4.579, 0.586, 0.08, 0.51, 0xede6d6, 0.03);
 }
 // 程序木地板和瓷砖
 part("橡木地板");
@@ -237,7 +317,7 @@ for (let j = 0; j < 40; j++) {
       x + w / 2,
       0.012,
       -3.9 + j * 0.2,
-      w - 0.004,
+      Math.max(0.0005, w - 0.004),
       0.024,
       0.196,
       [0xdfb789, 0xe7c398, 0xe1b885, 0xeacaa8, 0xd9ad7d][
@@ -264,9 +344,9 @@ function wall(x, z, w, d, h = 2.85, p = obj) {
   box(x, h, z, w + 0.012, 0.044, d + 0.012, 0x52635d, 0, p);
 }
 function windowWall(x, z, w, p) {
-  if (p === front) box(x, 0.505, z, w, 0.39, 0.16, white, 0, p);
+  if (p === front) box(x, 0.5025, z, w, 0.395, 0.16, white, 0, p);
   else wall(x, z, w, 0.16, 0.7, p);
-  box(x, 2.68, z, w, 0.34, 0.16, white, 0, p);
+  box(x, 2.69, z, w, 0.37, 0.16, white, 0, p);
   box(x, 1.6, z, w, 1.8, 0.025, glass, 0, p);
   for (let i = -2; i <= 2; i++)
     box(x + (i * w) / 4, 1.61, z, 0.058, 1.82, 0.12, dark, 0, p);
@@ -286,34 +366,144 @@ for (let [x, w] of [
 ])
   windowWall(x, -4, w, obj);
 for (let x of [-6, 6]) {
-  wall(x, -2, 0.16, 4);
-  wall(x, 2, 0.16, 4, 1.08);
-  box(x, 1.965, 2, 0.16, 1.77, 4, white, 0, front);
+  wall(x, -2, 0.16, 4.001);
+  if (x > 0) {
+    wall(x, 2, 0.16, 4, 1.08);
+    box(x, 1.985, 2, 0.16, 1.78, 4, white, 0, front);
+  } else {
+    // 西翼通道净宽1.2米
+    for (const [z, d] of [
+      [0.325, 0.65],
+      [2.925, 2.15],
+    ]) {
+      wall(x, z, 0.16, d, 1.08);
+      box(x, 1.985, z, 0.16, 1.78, d, white, 0, front);
+    }
+    for (const z of [0.62, 1.88]) {
+      box(x, 0.561, z, 0.192, 1.076, 0.06, oak);
+      box(x, 1.739, z, 0.192, 1.28, 0.06, oak, 0, front);
+    }
+    box(x, 2.625, 1.25, 0.16, 0.5, 1.2, white, 0, front);
+    box(x, 2.345, 1.25, 0.192, 0.06, 1.2, oak, 0, front);
+    box(x, 0.012, 1.25, 0.2, 0.024, 1.2, 0xd9b084);
+  }
 }
-for (let x of [-2, 1]) wall(x, -2, 0.14, 3.86);
+for (let x of [-2, 1]) wall(x, -1.995, 0.14, 3.85);
 for (let [x, w] of [
-  [-1.2, 1.6],
-  [0.88, 0.24],
-  [1.24, 0.48],
-  [4.3, 3.4],
+  [-1.63, 0.88],
+  [1.015, 2.09],
+  [4.575, 2.69],
 ])
   wall(x, 0, w, 0.14, 1.12);
 for (let [x, w] of [
-  [-1.2, 1.6],
-  [0.88, 0.24],
-  [1.24, 0.48],
-  [4.3, 3.4],
+  [-1.63, 0.88],
+  [1.015, 2.09],
+  [4.575, 2.69],
 ])
-  box(x, 1.985, 0, w, 1.73, 0.14, white, 0, front);
-for (let x of [0.18, 2.04]) box(x, 2.59, 0, 1.16, 0.52, 0.14, white, 0, front);
-for (let x of [-3.34, 3.34]) windowWall(x, 4, 5.32, front);
-box(0, 1.43, 4, 1.36, 2.86, 0.14, oak, 0, front);
+  box(x, 2.0085, 0, w, 1.733, 0.14, white, 0, front);
+// 卫浴与卧室门套。移门打开后收在墙面外侧，通行净宽 1.04 m 和 1.06 m。
+for (let [x, w, side] of [
+  [-0.61, 1.16, 1],
+  [2.65, 1.18, 1],
+]) {
+  box(x, 2.6025, 0, w, 0.545, 0.14, white, 0, front);
+  for (let i of [-1, 1]) {
+    const edge = x + i * (w / 2 - 0.03);
+    box(edge, 0.579, 0, 0.06, 1.112, 0.183, oak);
+    box(edge, 1.7325, 0, 0.06, 1.195, 0.183, oak, 0, front);
+  }
+  box(x, 2.29, 0, w, 0.08, 0.183, oak, 0, front);
+  const center = x + side * (w - 0.03);
+  box(
+    x + side * w * 0.5,
+    2.348,
+    0.13,
+    2 * w + 0.08,
+    0.071,
+    0.094,
+    dark,
+    0,
+    front,
+  );
+  box(center, 1.178, 0.129, w, 2.27, 0.056, oak, 0, front);
+  box(
+    center,
+    1.18,
+    0.16,
+    w - 0.143,
+    2.11,
+    0.012,
+    x > 0 ? 0xe4c399 : 0xb6d0c6,
+    0,
+    front,
+  );
+  box(
+    center - side * (w * 0.5 - 0.133),
+    1.09,
+    0.192,
+    0.04,
+    0.347,
+    0.06,
+    dark,
+    0.013,
+    front,
+  );
+  box(x, 0.031, 0, w - 0.12, 0.016, 0.183, 0xd1b486);
+}
+// 落地推拉门置于客厅与南露台之间。门槛与木地板齐平。
+for (let [x, w] of [
+  [-3.34, 5.32],
+  [1.695, 2.03],
+  [4.985, 2.03],
+]) {
+  windowWall(x, 4, w, front);
+  box(x, 0.159, 4, w, 0.292, 0.16, white);
+}
+for (const x of [2.723, 3.957])
+  box(x, 1.27, 4, 0.04, 2.49, 0.14, dark, 0, front);
+box(3.34, 2.692, 4, 1.26, 0.365, 0.16, white, 0, front);
+box(3.34, 2.481, 4, 1.26, 0.061, 0.17, dark, 0, front);
+box(3.34, 1.24, 4, 1.19, 2.407, 0.026, glass, 0, front);
+box(3.84, 1.161, 4.046, 0.028, 0.327, 0.069, dark, 0, front);
+box(3.34, 0.012, 4.126, 1.26, 0.024, 0.249, 0xcbbc9c);
+box(3.34, -0.019, 4.279, 1.26, 0.025, 0.197, 0xbd976c).rotation.x = 0.44;
+
+// 门楣与雨篷
+for (let i of [-1, 1]) {
+  box(i * 0.632, 1.21, 4, 0.096, 2.42, 0.2, dark, 0, front);
+  box(i * 0.65, 2.548, 4.4, 0.048, 0.09, 0.84, dark, 0, front);
+  for (let j = 0; j < 5; j++)
+    box(
+      i * (5.24 + j * 0.15),
+      1.443,
+      4.146,
+      0.075,
+      2.857,
+      0.091,
+      oak,
+      0,
+      front,
+    );
+}
+box(0, 2.6375, 4, 1.36, 0.475, 0.16, white, 0, front);
+box(0, 2.393, 4, 1.179, 0.088, 0.2, dark, 0, front);
+box(0, 1.185, 4, 1.168, 2.324, 0.14, oak, 0, front);
+for (let j = 0; j < 10; j++)
+  box(-0.523 + j * 0.116, 1.19, 4.077, 0.103, 2.306, 0.014, 0xc89363, 0, front);
+box(0.46, 1.153, 4.095, 0.133, 0.498, 0.025, dark, 0, front);
+box(0, 2.639, 4.466, 2.108, 0.112, 0.953, dark, 0.017, front);
+box(0, 2.583, 4.805, 1.861, 0.018, 0.059, 0xffe4a2, 0, front);
 box(0.46, 1.1, 4.1, 0.055, 0.52, 0.07, brass, 0, front);
-for (let x of [-3.34, 3.34]) box(x, 0.16, 4, 5.32, 0.29, 0.16, white);
+
 // 光伏阵列
-box(0, 3, 0, 12.6, 0.25, 8.6, white, 0.04, roof);
-box(0, 3.14, 0, 12.26, 0.06, 8.26, 0x647875, 0, roof);
-for (let x of [-4.4, -2.2, 0, 2.2, 4.4])
+box(-2, 3, 0, 16.6, 0.25, 8.6, white, 0.04, roof);
+box(-2, 2.918, 0, 16.642, 0.073, 8.642, dark, 0.015, roof);
+for (let i of [-1, 1]) {
+  box(-2, 3.188, i * 4.21, 16.589, 0.145, 0.154, 0xecede8, 0, roof);
+  box(-2 + i * 8.21, 3.188, 0, 0.154, 0.145, 8.266, 0xecede8, 0, roof);
+}
+box(-2, 3.14, 0, 16.26, 0.06, 8.26, 0x647875, 0, roof);
+for (let x of [-8.6, -6.4, -4.2, -2, 0.2, 2.4, 4.6])
   for (let z of [-2.6, 0, 2.6]) {
     box(x, 3.21, z, 2.09, 0.1, 2.38, 0xbdcbd0, 0, roof);
     for (let i = -2; i <= 2; i++)
@@ -336,14 +526,14 @@ box(-3.24, 0.045, 2, 4.05, 0.04, 3.12, 0xf8edcf, 0.02);
 for (let j of [-1, 1])
   for (let i = 0; i < 5; i++)
     box(-3.24, 0.067, 2 + j * (1.29 + i * 0.05), 3.98, 0.004, 0.018, 0xb58751);
-box(-1.96, 0.24, 2.02, 1.11, 0.34, 3.09, 0x477765, 0.1);
-box(-1.49, 0.66, 2.02, 0.24, 0.84, 3.06, green, 0.095);
-for (let z of [1.09, 2, 2.91]) {
+box(-1.96, 0.24, 2.38, 1.11, 0.34, 2.24, 0x477765, 0.1);
+box(-1.49, 0.66, 2.38, 0.24, 0.84, 2.24, green, 0.095);
+for (let z of [1.91, 2.85]) {
   box(-2.07, 0.49, z, 0.88, 0.26, 0.89, 0x79a58d, 0.1);
   box(-1.73, 0.82, z, 0.25, 0.61, 0.88, 0x78a38a, 0.1).rotation.z = -0.16;
 }
-for (let z of [0.57, 3.47]) box(-1.99, 0.53, z, 1.1, 0.67, 0.22, green, 0.085);
-for (let z of [0.92, 3.12])
+for (let z of [1.36, 3.4]) box(-1.99, 0.53, z, 1.1, 0.67, 0.22, green, 0.085);
+for (let z of [1.75, 3.01])
   box(
     -2,
     0.867,
@@ -375,7 +565,20 @@ box(-5.39, 0.267, 1.95, 0.58, 0.48, 3.19, white, 0.035);
 for (let i = 0; i < 4; i++)
   box(-5.09, 0.27, 0.765 + i * 0.79, 0.03, 0.4, 0.77, oak);
 plant(-5.32, 0.51, 3.17, 0.55);
-plant(-5.34, 0.03, -0.23, 1.23);
+// 玄关矮柜及通透的木格栅屏风，遮挡玄关向卫浴的斜视线。
+part("玄关 · 换鞋凳与收纳");
+box(-1.05, 0.232, 3.36, 0.405, 0.414, 1.035, oak, 0.017);
+box(-1.05, 0.48, 3.36, 0.425, 0.092, 1.014, 0x85a899, 0.044);
+for (let i of [-1, 1]) {
+  box(-0.836, 0.235, 3.36 + 0.25 * i, 0.024, 0.358, 0.475, white, 0.011);
+  box(-0.82, 0.344, 3.36 + 0.25 * i, 0.019, 0.024, 0.131, brass);
+}
+for (let j = 0; j < 9; j++)
+  box(-1.222 + 0.092 * j, 0.931, 2.794, 0.046, 1.812, 0.069, oak);
+for (let y of [0.063, 1.826])
+  box(-0.854, y, 2.794, 0.832, 0.062, 0.101, 0x855635);
+box(-0.854, 1.273, 2.794, 0.815, 0.486, 0.017, 0x9e744e);
+
 // ROOMS
 {
   // 室内陈设。坐标采用米，橡木地板、瓷砖、露台标高各不相同。
@@ -401,7 +604,7 @@ plant(-5.34, 0.03, -0.23, 1.23);
   part("厨房 · 橱柜与水槽");
   box(-4.4, 0.463, -3.55, 2.92, 0.85, 0.625, jade);
   box(-5.55, 0.463, -2.09, 0.61, 0.85, 2.28, jade);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 1; i < 5; i++) {
     let x = -5.52 + i * 0.565;
     box(x, 0.494, -3.22, 0.55, 0.78, 0.035, green, 0.012);
     box(x, 0.82, -3.19, 0.22, 0.021, 0.03, brass);
@@ -441,22 +644,22 @@ plant(-5.34, 0.03, -0.23, 1.23);
     cyl(-5.55, 0.989, z, 0.098, 0.011, 0x4c5a5f);
     cyl(-5.345, 0.98, z, 0.029, 0.032, steel);
   }
-  box(-5.72, 2.238, -2.24, 0.37, 1.06, 0.44, steel, 0.028);
-  box(-5.595, 1.717, -2.24, 0.634, 0.118, 1.062, dark, 0.036);
+  box(-5.72, 2.238, -2.24, 0.403, 1.06, 0.44, steel, 0.028);
+  box(-5.595, 1.717, -2.24, 0.65, 0.118, 1.062, dark, 0.036);
   for (let z of [-3.234, -1.34]) {
-    box(-5.69, 2.23, z, 0.424, 1.055, 0.715, ash, 0.012);
+    box(-5.695, 2.23, z, 0.45, 1.055, 0.715, ash, 0.012);
     box(-5.462, 2.23, z, 0.03, 1.04, 0.703, oak, 0.012);
     box(-5.437, 1.764, z, 0.032, 0.018, 0.234, brass);
   }
   part("厨房 · 备餐岛台");
-  box(-3.253, 0.459, -0.54, 2.095, 0.842, 0.649, oak, 0.012);
-  for (let i = 0; i < 31; i++)
-    box(-4.265 + 0.0675 * i, 0.462, -0.205, 0.042, 0.8, 0.023, ash);
-  box(-3.25, 0.916, -0.54, 2.246, 0.078, 0.79, pearl, 0.025);
-  box(-3.94, 0.968, -0.609, 0.503, 0.026, 0.32, ash, 0.013);
+  box(-3.111, 0.459, -0.54, 1.811, 0.842, 0.649, oak, 0.012);
+  for (let i = 0; i < 27; i++)
+    box(-3.984 + 0.0675 * i, 0.462, -0.205, 0.042, 0.8, 0.023, ash);
+  box(-3.113, 0.916, -0.54, 1.95, 0.078, 0.79, pearl, 0.025);
+  box(-3.714, 0.968, -0.609, 0.503, 0.026, 0.32, ash, 0.013);
   for (let i = 0; i < 3; i++)
     oval(
-      -4.082 + i * 0.12,
+      -3.849 + i * 0.12,
       1.035,
       -0.62,
       0.052,
@@ -482,12 +685,27 @@ plant(-5.34, 0.03, -0.23, 1.23);
   rod([0.843, 0.911, -3.64], [0.843, 0.911, -2.94], 0.023, brass);
   for (let z of [-3.64, -2.94])
     rod([0.843, 0.911, z], [0.93, 0.911, z], 0.023, brass);
+  // 带支撑脚的淋浴凳及防滑踏面。
+  for (let z of [-3.467, -3.172]) {
+    rod([0.506, 0.093, z], [0.506, 0.514, z], 0.019, steel);
+    rod([0.48, 0.49, z], [0.93, 0.49, z], 0.017, steel);
+  }
+  for (let i = 0; i < 6; i++)
+    box(0.686, 0.537, -3.518 + 0.08 * i, 0.453, 0.047, 0.068, ash, 0.012);
+  for (let i = 0; i < 7; i++)
+    box(-0.599, 0.097, -3.452 + i * 0.107, 1.617, 0.003, 0.022, 0x99b8af);
   part("卫浴 · 坐便器");
   box(-1.794, 0.435, -2.047, 0.254, 0.793, 0.467, white, 0.055);
   cyl(-1.785, 0.839, -2.047, 0.047, 0.016, steel);
   oval(-1.446, 0.238, -2.047, 0.323, 0.23, 0.2, white);
   oval(-1.426, 0.445, -2.047, 0.331, 0.051, 0.228, pearl);
+  for (let z of [-2.422, -1.672]) {
+    rod([-1.93, 0.779, z], [-1.26, 0.779, z], 0.022, brass);
+    rod([-1.26, 0.779, z], [-1.26, 0.669, z], 0.022, brass);
+    rod([-1.26, 0.669, z], [-1.93, 0.669, z], 0.022, brass);
+  }
   part("卫浴 · 镜柜与洗手池");
+  box(-1.89, 0.513, -0.766, 0.089, 0.624, 1.185, oak);
   box(-1.608, 0.509, -0.766, 0.621, 0.684, 1.246, jade, 0.032);
   box(-1.602, 0.88, -0.766, 0.651, 0.06, 1.283, white, 0.02);
   for (let i of [-1, 1]) {
@@ -498,6 +716,7 @@ plant(-5.34, 0.03, -0.23, 1.23);
   oval(-1.52, 1.01, -0.771, 0.165, 0.054, 0.264, 0xbcd1cd);
   rod([-1.842, 0.91, -0.771], [-1.842, 1.187, -0.771], 0.017, steel);
   rod([-1.842, 1.187, -0.771], [-1.634, 1.187, -0.771], 0.017, steel);
+  box(-1.91, 1.754, -0.771, 0.05, 0.533, 0.388, oak);
   for (let [x, rad, col] of [
     [-1.888, 0.445, brass],
     [-1.864, 0.417, 0xbcd8da],
@@ -586,12 +805,14 @@ plant(-5.34, 0.03, -0.23, 1.23);
     for (let i = 0; i < 6; i++)
       cyl(
         x + i * 0.063,
-        1.366,
+        1.389,
         -3.793 + (i % 2) * 0.042,
         0.045,
         2.626,
         i % 2 ? 0xe0cca5 : 0xf8eacd,
       );
+  for (let x of [1.939, 5.146])
+    rod([x, 2.716, -3.784], [x, 2.716, -3.92], 0.023, brass);
   rod([1.86, 2.716, -3.784], [5.212, 2.716, -3.784], 0.024, brass);
   plant(4.537, 0.024, -3.482, 0.67);
   // 餐椅与露台椅共用框架，局部 +Z 指向椅背
@@ -659,19 +880,19 @@ plant(-5.34, 0.03, -0.23, 1.23);
     oval(x, y, z, 0.047, 0.064, 0.047, [clay, white, 0xffba33][i % 3]);
   }
   part("餐厅 · 餐边柜");
-  box(5.639, 0.467, 1.807, 0.492, 0.884, 2.77, oak, 0.026);
-  box(5.608, 0.927, 1.807, 0.578, 0.041, 2.805, pearl, 0.019);
-  for (let i = 0; i < 5; i++) {
-    let z = 0.715 + i * 0.545;
-    box(5.365, 0.48, z, 0.056, 0.793, 0.529, ash, 0.018);
+  box(5.639, 0.467, 2.85, 0.492, 0.884, 1.575, oak, 0.026);
+  box(5.608, 0.927, 2.85, 0.578, 0.041, 1.6, pearl, 0.019);
+  for (let i = 0; i < 3; i++) {
+    let z = 2.33 + i * 0.52;
+    box(5.365, 0.48, z, 0.056, 0.793, 0.505, ash, 0.018);
     rod([5.337, 0.735, z], [5.301, 0.735, z], 0.027, brass);
   }
-  plant(5.528, 0.949, 0.736, 0.597);
+  plant(5.528, 0.949, 2.234, 0.477);
   for (let i = 0; i < 4; i++)
     box(
       5.584,
       0.982 + i * 0.068,
-      2.584,
+      3.383,
       0.324,
       0.065,
       0.406,
@@ -680,7 +901,7 @@ plant(-5.34, 0.03, -0.23, 1.23);
     ).rotation.y = i * 0.107;
   for (let i = 0; i < 3; i++) {
     let h = 0.252 + i * 0.114,
-      z = 1.379 + 0.257 * i;
+      z = 2.513 + 0.253 * i;
     cyl(
       5.576,
       0.948 + h * 0.356,
@@ -701,29 +922,273 @@ plant(-5.34, 0.03, -0.23, 1.23);
     );
     cyl(5.576, 0.948 + h * 0.896, z, 0.062, h * 0.208, [jade, white, clay][i]);
   }
-  plant(1.17, 0.024, 3.532, 0.858);
+
   // 南向户外休闲平台
   part("露台 · 休闲桌椅");
-  for (let i of [-1, 1])
-    chair(3.664 + i * 0.837, -0.061, 5.02, i * 1.82, pearl);
-  cyl(3.664, -0.033, 5.02, 0.286, 0.056, dark);
-  cyl(3.664, 0.274, 5.02, 0.042, 0.56, dark);
-  cyl(3.664, 0.575, 5.02, 0.424, 0.055, white);
-  mug(3.474, 0.603, 4.929, jade);
-  mug(3.82, 0.603, 5.118, clay);
-  plant(5.57, -0.061, 4.762, 1.145);
+  for (let i of [-1, 1]) chair(4.72 + i * 0.8, -0.061, 5.02, i * 1.82, pearl);
+  cyl(4.72, -0.033, 5.02, 0.286, 0.056, dark);
+  cyl(4.72, 0.274, 5.02, 0.042, 0.56, dark);
+  cyl(4.72, 0.575, 5.02, 0.424, 0.055, white);
+  mug(4.53, 0.603, 4.929, jade);
+  mug(4.876, 0.603, 5.118, clay);
+  plant(2.22, -0.061, 5.366, 1.145);
   plant(1.767, -0.061, 4.597, 0.841);
 }
+// 客厅与卧室同侧，餐桌靠近备餐岛。对整组镜像，保留各家具局部坐标系。
+for (const roomPart of scene.children) {
+  if (/^(客厅|餐厅) · /.test(roomPart.name)) roomPart.scale.x = -1;
+  if (roomPart.name === "客厅 · 茶几") roomPart.position.z = -0.268;
+  if (roomPart.name === "餐厅 · 四人餐桌" || roomPart.name === "餐厅 · 花器")
+    roomPart.position.z = 0.122;
+}
+
+// 西翼：次卧和双面采光书房
+{
+  const teal = 0x456e77,
+    lake = 0x86b6bb,
+    skyBlue = 0xabcbd1,
+    sand = 0xf3dfb9,
+    cedar = 0xc7905d,
+    cocoa = 0x865334,
+    clay = 0xc86842,
+    marigold = 0xe7a545;
+  const covers = [teal, clay, sand, green, marigold, lake, cocoa, white];
+  part("西翼 · 橡木地板");
+  for (let j = 0; j < 40; j++) {
+    const split = 0.72 + ((j * 7) % 13) * 0.2;
+    for (let [start, w] of [
+      [-10, split],
+      [-10 + split, 4 - split],
+    ])
+      box(
+        start + w / 2,
+        0.012,
+        -3.9 + 0.2 * j,
+        w - 0.004,
+        0.024,
+        0.196,
+        [0xdfb789, 0xe7c398, 0xe1b885, 0xeacaa8, 0xd9ad7d][
+          (j * 3 + (start === -10 ? 0 : 2)) % 5
+        ],
+      );
+  }
+  part("西翼 · 外墙与隔热窗");
+  // 沿 x、z 两方向共用同一种窗框剖面；上段随整屋立面切换。
+  function facade(x, z, w, side = false, opening = false) {
+    const panel = (offset, y, length, height, depth, c, p = obj) =>
+      side
+        ? box(x, y, z + offset, depth, height, length, c, 0, p)
+        : box(
+            x + offset,
+            y,
+            z,
+            length,
+            height,
+            depth,
+            c,
+            0,
+            z === -4 ? obj : p,
+          );
+    panel(0, 0.56, w, 1.12, 0.16, 0xf8f1df);
+    panel(0, 1.12, w, 0.04, 0.172, 0x52635d);
+    if (!opening) {
+      panel(0, 1.995, w, 1.71, 0.16, white, front);
+      return;
+    }
+    panel(0, 2.68, w, 0.34, 0.16, white, front);
+    panel(0, 1.83, w - 0.06, 1.32, 0.025, glass, front);
+    for (let i = 0; i <= 3; i++)
+      panel((i / 3 - 0.5) * (w - 0.05), 1.825, 0.05, 1.37, 0.12, dark, front);
+    for (let y of [1.165, 2.485]) panel(0, y, w, 0.05, 0.19, dark, front);
+  }
+  for (let z of [-4, 4]) {
+    facade(-9.65, z, 0.86);
+    facade(-7.99, z, 2.46, false, true);
+    facade(-6.38, z, 0.76);
+  }
+  facade(-10, -1.39, 5.06, true);
+  facade(-10, 2.42, 2.56, true, true);
+  facade(-10, 3.81, 0.22, true);
+  part("次卧 · 隔断与移门");
+  for (let [x, w] of [
+    [-8.76, 2.32],
+    [-6.24, 0.32],
+  ]) {
+    wall(x, 0, w, 0.14, 1.12);
+    box(x, 1.995, 0, w, 1.71, 0.14, white, 0, front);
+  }
+  box(-7, 2.54, 0, 1.2, 0.62, 0.14, white, 0, front);
+  for (let x of [-7.6, -6.4])
+    box(x, 1.127, 0, 0.055, 2.206, 0.18, cedar, 0, front);
+  box(-7.6, 2.23, -0.118, 2.51, 0.055, 0.055, dark, 0, front);
+  box(-8.22, 1.114, -0.12, 1.21, 2.17, 0.047, cedar, 0, front);
+  box(-7.72, 1.08, -0.15, 0.043, 0.27, 0.022, dark, 0, front);
+
+  part("次卧 · 云蓝软包床");
+  // 床侧平织毯，浅蓝床品与柿色靠枕
+  box(-7.795, 0.035, -2.22, 0.54, 0.022, 1.85, sand, 0.01);
+  for (let z of [-3.07, -3.02, -1.42, -1.37])
+    box(-7.795, 0.047, z, 0.52, 0.003, 0.022, teal);
+  for (let x of [-9.46, -8.24])
+    for (let z of [-3.35, -1.62]) cyl(x, 0.106, z, 0.048, 0.164, cocoa);
+  box(-8.85, 0.265, -2.49, 1.51, 0.17, 2.2, cedar, 0.036);
+  box(-8.85, 0.555, -3.66, 1.6, 1.06, 0.135, teal, 0.064);
+  for (let j = 0; j < 6; j++)
+    box(-9.492 + j * 0.257, 0.735, -3.578, 0.246, 0.64, 0.075, lake, 0.036);
+  box(-8.85, 0.452, -2.47, 1.45, 0.205, 2.065, white, 0.076);
+  box(-8.85, 0.588, -2.18, 1.47, 0.132, 1.55, skyBlue, 0.061);
+  box(-8.85, 0.661, -2.863, 1.466, 0.056, 0.23, white, 0.026);
+  for (let x of [-9.197, -8.503])
+    box(x, 0.696, -3.258, 0.66, 0.235, 0.466, white, 0.108).rotation.x = 0.25;
+  box(-8.85, 0.819, -3.015, 0.53, 0.235, 0.21, marigold, 0.092);
+  box(-8.85, 0.67, -1.787, 1.48, 0.04, 0.48, teal, 0.018);
+  for (let z of [-1.962, -1.908, -1.623])
+    box(-8.85, 0.692, z, 1.455, 0.005, 0.017, sand);
+
+  part("次卧 · 床头阅读灯");
+  box(-7.703, 0.273, -3.48, 0.59, 0.498, 0.55, cedar, 0.022);
+  for (let y of [0.158, 0.39]) {
+    box(-7.703, y, -3.198, 0.538, 0.205, 0.032, white, 0.01);
+    cyl(-7.703, y, -3.167, 0.021, 0.031, brass).rotation.x = pi / 2;
+  }
+  cyl(-7.705, 0.542, -3.53, 0.109, 0.04, brass);
+  cyl(-7.705, 0.72, -3.53, 0.015, 0.33, brass);
+  cyl(-7.705, 0.915, -3.53, 0.126, 0.225, 0xffe2a3, 0.183);
+  part("次卧 · 分区衣柜");
+  box(-6.373, 1.124, -2.75, 0.54, 2.2, 1.95, cedar);
+  for (let j = 0; j < 4; j++) {
+    const z = -3.48 + j * 0.486;
+    box(-6.664, 1.148, z, 0.042, 2.115, 0.476, j < 2 ? white : 0xead3b4, 0.01);
+    box(
+      -6.705,
+      1.07,
+      z + (j % 2 ? -0.175 : 0.175),
+      0.038,
+      0.37,
+      0.025,
+      brass,
+      0.008,
+    );
+  }
+  plant(-9.48, 0.024, -0.573, 1.07);
+
+  part("书房 · 橡木藏书架");
+  box(-8.8, 0.936, 0.118, 2, 1.824, 0.044, cedar);
+  for (let x of [-9.776, -8.8, -7.824])
+    box(x, 0.936, 0.31, 0.048, 1.824, 0.36, cocoa);
+  for (let j = 0; j <= 5; j++)
+    box(-8.8, 0.048 + j * 0.355, 0.313, 2, 0.048, 0.38, cedar);
+  for (let j = 0; j < 5; j++) {
+    for (let k = 0; k < 2; k++) {
+      const base = -9.746 + k * 0.976,
+        y = 0.072 + j * 0.355;
+      if ((j === 1 && k === 1) || (j === 3 && k === 0)) {
+        for (let i = 0; i < 4; i++)
+          box(
+            base + 0.273,
+            y + 0.028 + i * 0.056,
+            0.325,
+            0.39,
+            0.055,
+            0.273,
+            covers[i + j],
+            0.005,
+          );
+        cyl(base + 0.69, y + 0.086, 0.327, 0.07, 0.172, teal, 0.109);
+        continue;
+      }
+      for (let i = 0; i < 11; i++) {
+        const h = 0.191 + 0.011 * ((i * 7 + j * 3) % 10),
+          x = base + 0.04 + i * 0.078;
+        box(x, y + h / 2, 0.318, 0.071, h, 0.24, covers[(i * 5 + j + k) % 8]);
+        if (i % 3 === 0)
+          box(x, y + h - 0.054, 0.44, 0.063, 0.017, 0.006, brass);
+      }
+    }
+  }
+  plant(-9.479, 1.847, 0.307, 0.548);
+  part("书房 · 临窗工作站");
+  box(-9.47, 0.77, 2.59, 0.77, 0.06, 2.2, cedar, 0.019);
+  for (let z of [1.6, 3.58])
+    for (let x of [-9.75, -9.19]) box(x, 0.382, z, 0.06, 0.716, 0.06, dark);
+  box(-9.49, 0.487, 3.303, 0.641, 0.505, 0.43, white, 0.018);
+  for (let y of [0.362, 0.61]) {
+    box(-9.163, y, 3.303, 0.024, 0.224, 0.398, 0xe9d4b3);
+    box(-9.144, y + 0.05, 3.303, 0.02, 0.022, 0.164, brass);
+  }
+  // 一体机、键盘、鼠标和有高低层次的桌面收纳。
+  box(-9.61, 0.814, 2.49, 0.253, 0.028, 0.31, dark);
+  box(-9.659, 0.965, 2.49, 0.043, 0.285, 0.074, dark);
+  box(-9.601, 1.171, 2.49, 0.07, 0.467, 0.799, dark, 0.025);
+  box(-9.563, 1.171, 2.49, 0.009, 0.415, 0.751, 0x244854);
+  for (let i = 0; i < 7; i++)
+    box(
+      -9.557,
+      1.064 + i * 0.035,
+      2.732 - 0.018 * (i % 3),
+      0.005,
+      0.011,
+      0.17 + 0.036 * (i % 3),
+      i % 3 ? lake : marigold,
+    );
+  box(-9.334, 0.816, 2.49, 0.18, 0.032, 0.496, dark, 0.012);
+  for (let i = 0; i < 4; i++)
+    box(-9.397 + i * 0.042, 0.834, 2.49, 0.032, 0.006, 0.46, 0x8da39e);
+  oval(-9.32, 0.824, 2.11, 0.058, 0.024, 0.039, white);
+  cyl(-9.64, 0.818, 1.732, 0.109, 0.036, teal);
+  rod([-9.64, 0.833, 1.732], [-9.74, 1.228, 1.732], 0.017, brass);
+  rod([-9.74, 1.228, 1.732], [-9.475, 1.307, 1.819], 0.017, brass);
+  cyl(-9.475, 1.235, 1.819, 0.046, 0.155, teal, 0.136);
+  plant(-9.561, 0.8, 3.436, 0.548);
+  box(-9.342, 0.814, 3.037, 0.333, 0.028, 0.266, clay, 0.009);
+  box(-9.34, 0.834, 3.037, 0.316, 0.012, 0.252, white);
+  rod([-9.48, 0.848, 3.105], [-9.26, 0.848, 3.009], 0.008, dark);
+  part("书房 · 人体工学椅");
+  for (let i = 0; i < 5; i++) {
+    const t = i * pi * 0.4,
+      x = -8.61 + 0.295 * Math.cos(t),
+      z = 2.5 + 0.295 * Math.sin(t);
+    rod([-8.61, 0.152, 2.5], [x, 0.1, z], 0.024, dark);
+    oval(x, 0.066, z, 0.042, 0.042, 0.042, dark);
+  }
+  cyl(-8.61, 0.275, 2.5, 0.045, 0.305, dark);
+  box(-8.61, 0.473, 2.5, 0.514, 0.127, 0.536, teal, 0.059);
+  box(-8.339, 0.762, 2.5, 0.115, 0.589, 0.529, lake, 0.053).rotation.z = -0.12;
+  for (let z of [2.217, 2.783]) {
+    box(-8.56, 0.561, z, 0.051, 0.252, 0.038, dark);
+    box(-8.592, 0.691, z, 0.313, 0.048, 0.063, dark, 0.019);
+  }
+  part("书房 · 窗下阅读榻");
+  box(-7.1, 0.216, 3.46, 1.56, 0.384, 0.75, cedar, 0.019);
+  for (let x of [-7.48, -6.72]) {
+    box(x, 0.223, 3.079, 0.722, 0.312, 0.024, white, 0.013);
+    box(x, 0.263, 3.054, 0.179, 0.022, 0.031, brass);
+  }
+  box(-7.1, 0.475, 3.46, 1.56, 0.143, 0.741, sand, 0.066);
+  box(-7.1, 0.772, 3.793, 1.56, 0.545, 0.156, lake, 0.066);
+  for (let x of [-7.603, -6.598])
+    box(
+      x,
+      0.748,
+      3.572,
+      0.406,
+      0.404,
+      0.163,
+      x < -7 ? clay : teal,
+      0.073,
+    ).rotation.set(-0.2, 0, 0.15);
+}
+
 // HUMAN
 import { resident } from "./human.js";
 const person = resident(T);
-person.position.set(0, 0.025, 2);
-person.rotation.y = -0.36;
+person.position.set(0.62, 0.025, 2.38);
+person.rotation.y = -0.48;
 scene.add(person);
 part("一键呼救器");
-box(-1.33, 0.86, 2, 0.075, 0.22, 0.18, white, 0.03);
+box(1.33, 0.86, 2.38, 0.075, 0.22, 0.18, white, 0.03);
 const alarmMat = new T.MeshBasicMaterial({ color: 0x19c994 });
-oval(-1.28, 0.86, 2, 0.03, 0.067, 0.067, alarmMat);
+oval(1.28, 0.86, 2.38, 0.03, 0.067, 0.067, alarmMat);
 const beacon = group("定位");
 for (let i = 0; i < 3; i++) {
   let m = mesh(
@@ -733,19 +1198,21 @@ for (let i = 0; i < 3; i++) {
       transparent: true,
       side: T.DoubleSide,
     }),
-    0,
+    0.62,
     0.07,
-    2,
+    2.38,
     beacon,
   );
   m.rotation.x = -pi / 2;
 }
 const zoneData = [
-  ["客厅", -3, 2, 6, 4, 1],
-  ["餐厅", 3, 2, 6, 4, 0.2],
+  ["客厅", 3, 2, 6, 4, 1],
+  ["餐厅", -3, 2, 6, 4, 0.2],
   ["厨房", -4, -2, 4, 4, 2.5],
   ["卫浴", -0.5, -2, 3, 4, -1],
-  ["卧室", 3.5, -2, 5, 4, -0.3],
+  ["主卧", 3.5, -2, 5, 4, -0.3],
+  ["次卧", -8, -2, 4, 4, -0.1],
+  ["书房", -8, 2, 4, 4, 0.6],
 ];
 const heat = group("温度"),
   air = group("新风"),
@@ -781,7 +1248,7 @@ function flow(parent, points, color) {
     flows.push({ dot, path, i, parent });
   }
 }
-for (let x of [-3.6, 0.2, 2.15])
+for (let x of [-7, -4.68, -0.61, 2.65])
   flow(
     air,
     [
@@ -796,7 +1263,7 @@ for (let x of [-3.6, 0.2, 2.15])
 flow(
   power,
   [
-    [-4.5, 3.45, -2.5],
+    [-8.5, 3.45, -2.5],
     [0, 3.45, -2.5],
     [5.9, 3.45, -2.5],
     [6.5, 2.7, -2],
@@ -830,11 +1297,11 @@ let contact = new T.MeshBasicMaterial({
   opacity: 0.62,
 });
 for (let [x, z, w, d, y] of [
-  [0, 2, 0.9, 0.63, 0.029],
-  [-2, 2, 1.9, 4, 0.07],
-  [-3.7, 1.67, 1.8, 1.65, 0.071],
-  [0, 0, 25, 19, -0.94],
-  [-7, 3, 3, 3, -0.246],
+  [0.62, 2.38, 0.95, 0.68, 0.029],
+  [2, 2.38, 1.9, 3, 0.07],
+  [3.7, 1.402, 1.8, 1.65, 0.071],
+  [-2, 0, 30, 19, -0.94],
+  [-11, 3, 3, 3, -0.246],
   [7.27, 4.8, 3, 3, -0.245],
 ]) {
   let m = mesh(new T.PlaneGeometry(w, d), contact, x, y, z);
@@ -862,12 +1329,15 @@ const woodMap = new T.CanvasTexture(grain);
 woodMap.colorSpace = T.SRGBColorSpace;
 woodMap.wrapS = woodMap.wrapT = T.RepeatWrapping;
 woodMap.anisotropy = 4;
-const floor = scene.getObjectByName("橡木地板").children[0];
-floor.material = solid.clone();
-floor.material.map = woodMap;
-const { position, uv } = floor.geometry.attributes;
-for (let j = 0; j < position.count; j++)
-  uv.setXY(j, position.getX(j) / 2, position.getZ(j) / 0.9);
+for (const floor of ["橡木地板", "西翼 · 橡木地板"].map(
+  (n) => scene.getObjectByName(n).children[0],
+)) {
+  floor.material = solid.clone();
+  floor.material.map = woodMap;
+  const { position, uv } = floor.geometry.attributes;
+  for (let j = 0; j < position.count; j++)
+    uv.setXY(j, position.getX(j) / 2, position.getZ(j) / 0.9);
+}
 // 天空盒跟随相机，日光随时间变化。下半球淡出到页面底色。
 const atmosphere = new T.ShaderMaterial({
   side: T.BackSide,
@@ -920,6 +1390,7 @@ const icons = {
   Wind,
   Leaf,
   Lightbulb,
+  Route,
   Boxes,
   Sun,
   RotateCcw,
@@ -934,6 +1405,19 @@ const icons = {
 const icon = (name) => '<i data-lucide="' + name + '"></i>';
 const panel = $("aside"),
   slider = $("#hour");
+import { comfort, solarChart, PV_PEAK } from "./analytics.js";
+import { createWalk } from "./walk.js";
+import { createRoutes } from "./routes.js";
+const walk = createWalk({ T, cam, orbit, scene, canvas: r.domElement });
+const routes = createRoutes(T, cam, walk);
+let metric = 0,
+  manual = {};
+const presets = [
+  [16, 14, 12, 6, 9, 6, 8],
+  [0, 0, 0, 0, 0, 0, 0],
+  [3, 1, 0, 0, 0, 0, 0],
+  [0, 0, 0, 2, 2, 1, 0],
+];
 let mode = 0,
   view = 0,
   labels = true,
@@ -949,20 +1433,20 @@ let mode = 0,
   active = null;
 const views = [
   [
-    [7, 18.7, 22.7],
-    [0, 0, 0],
+    [-9.1, 20.6, 24.7],
+    [-2, 0, 0],
   ],
   [
-    [0, 24, 0.01],
-    [0, 0, 0],
+    [-2, 28, 0.001],
+    [-2, 0, 0],
   ],
   [
     [0.79, 1.55, 3.67],
     [-2.15, 1.04, 0.8],
   ],
   [
-    [12, 11, 21],
-    [0, 0.6, 0],
+    [10, 13, 25],
+    [-2, 0.65, 0],
   ],
 ];
 function framing() {
@@ -970,22 +1454,21 @@ function framing() {
     small = innerWidth <= 760,
     open = !!panel.innerHTML;
   cam.aspect = a;
+  const free = small ? innerWidth * 0.93 : innerWidth - (open ? 438 : 196);
+  const factor = Math.max(
+    1,
+    (innerHeight * (view === 1 ? 1.38 : 1.31)) / Math.max(free, 270),
+    small && open ? 1.86 : 1,
+  );
   cam.fov =
     view === 2
-      ? 67
-      : (2 *
-          Math.atan(
-            Math.tan((16 * pi) / 180) *
-              Math.max(1, 1.36 / a) *
-              (open && !small ? 1.12 : 1),
-          ) *
-          180) /
-        pi;
+      ? 70
+      : (2 * Math.atan(Math.tan((16 * pi) / 180) * factor) * 180) / pi;
   cam.setViewOffset(
     innerWidth,
     innerHeight,
-    open && !small ? 130 : 0,
-    open && small ? innerHeight * 0.095 : 0,
+    open && !small ? Math.min(128, innerWidth * 0.115) : 0,
+    open && small ? innerHeight * 0.105 : 0,
     innerWidth,
     innerHeight,
   );
@@ -1017,12 +1500,22 @@ $("#status").title = "切换画质 / 性能模式 (Q) · 帧率 (F)";
 window.onresize = resize;
 resize();
 function go(i, instant = false) {
+  if (view === 2) walk.exit();
   view = i;
+  if (mode === 5 && (i === 3 || i === 2)) {
+    switchMode(0);
+    go(i);
+    return;
+  }
+
   power.visible = mode === 3 && pv && hour > 6 && hour < 18 && i === 3;
-  roof.visible = front.visible = i === 3;
+  roof.visible = front.visible = i === 3 || i === 2;
   r.shadowMap.needsUpdate = true;
   const [pos, target] = views[i].map((a) => V(...a));
-  if (instant) {
+  if (i === 2) {
+    move = null;
+    walk.enter();
+  } else if (instant) {
     cam.position.copy(pos);
     orbit.target.copy(target);
     move = null;
@@ -1057,6 +1550,7 @@ menu(
     ["Wind", "舒适"],
     ["Leaf", "绿色"],
     ["Lightbulb", "智慧"],
+    ["Route", "动线"],
   ],
   (i) => switchMode(i),
 );
@@ -1065,7 +1559,7 @@ menu(
   [
     ["Axis3d", "全景"],
     ["Scan", "俯视"],
-    ["Armchair", "室内"],
+    ["Armchair", "漫游"],
     ["Layers", "外观"],
     ["Tags", "标注"],
   ],
@@ -1089,6 +1583,7 @@ $("#reset").onclick = () => {
   labels = vent = pv = true;
   temp = 24;
   load = 2.4;
+  metric = 0;
   switchMode(0);
   setTime(10);
 };
@@ -1114,16 +1609,7 @@ function setTime(h) {
   $(".clock").style.color = "#203d39";
   tv.emissive.set(mode === 4 && smart === 2 ? 0x508bde : 0);
   lights.forEach(
-    (l, i) =>
-      (l.intensity =
-        mode === 4
-          ? [
-              [14, 13, 9, 5, 7],
-              [0, 0, 0, 0, 0],
-              [2, 1, 0, 0, 0],
-              [0, 0, 0, 1, 2],
-            ][smart][i]
-          : 0),
+    (l, i) => (l.intensity = mode === 4 ? (manual[i] ?? presets[smart][i]) : 0),
   );
   r.shadowMap.needsUpdate = true;
   update();
@@ -1146,6 +1632,8 @@ function show(title, body) {
   framing();
 }
 function switchMode(i) {
+  routes.hide();
+  manual = {};
   highlight(null);
   mode = i;
   alarm = smart = 0;
@@ -1157,7 +1645,7 @@ function switchMode(i) {
   if (i === 1) {
     show(
       "安全 · 一键呼救",
-      '<p>客厅沙发旁设有紧急按钮。点击呼救，查看住户位置和救援进度。</p><b id="result"></b><p id="note"></p>' +
+      '<p>客厅沙发旁设有紧急按钮。点击呼救，查看住户位置和救援进度。</p><b id="result"></b><div id="steps"></div><p id="note"></p>' +
         btn("模拟呼救", "call", "primary"),
     );
     $("#call").onclick = () => {
@@ -1171,7 +1659,7 @@ function switchMode(i) {
       "舒适 · 室内环境",
       '<p>拖动顶部时间查看日照变化。蓝色粒子表示通风路径。</p>空调设定　<b id="result"></b><input id="ac" aria-label="空调温度" type="range" min="18" max="30" value="' +
         temp +
-        '"><div class="bar"></div><small>18°C　　　 24°C　　　 30°C</small><p id="note"></p>' +
+        '"><div id="metrics"></div><p id="note"></p>' +
         btn("", "fan", "primary"),
     );
     $("#ac").oninput = (e) => {
@@ -1186,7 +1674,7 @@ function switchMode(i) {
   if (i === 3) {
     show(
       "绿色 · 光伏供电",
-      '<p>屋顶铺设 15 组光伏板，黄色粒子表示光伏电能输送至配电储能单元。</p>当前发电功率<br><b id="result"></b><p id="note"></p>住宅负载　<span id="watts"></span><input id="load" aria-label="用电负载" type="range" min=".5" max="6" step=".1" value="' +
+      '21 组光伏 · 实时功率<br><b id="result"></b><div id="daily"></div><p id="note"></p>住宅负载　<span id="watts"></span><input id="load" aria-label="用电负载" type="range" min=".5" max="9" step=".1" value="' +
         load +
         '">' +
         btn("", "grid", "primary"),
@@ -1209,40 +1697,53 @@ function switchMode(i) {
             .map((n, j) => btn(n, "s" + j))
             .join(""),
         ) +
-        '<b id="result"></b><p id="note"></p>',
+        '<b id="result"></b><p id="note"></p><div id="switches"></div><small>点击房间可单独开关灯光</small>',
     );
     for (let j = 0; j < 4; j++)
       $("#s" + j).onclick = () => {
+        manual = {};
         smart = j;
         updateLights();
       };
   }
-  go(i === 3 ? 3 : 0, !cam.position.length());
+  if (i === 5) {
+    show(
+      "户型 · 生活动线",
+      '<p>两室两厅一书房　搭配独立厨卫<br>主体 16 × 8 m　约 128 m²</p><div id="choices"></div>预计步行距离<br><b id="routeLength"></b><p id="routeTip"></p><small>按 4 cm 网格绕开家具，模拟通行半径 20 cm。距离为平面估算。</small>',
+    );
+    routes.mount();
+  }
+  go(i === 3 ? 3 : i === 5 ? 1 : 0, !cam.position.length());
   setTime(i === 4 ? 20 : 10);
 }
 function updateLights() {
   setTime(hour);
 }
-function temperatures() {
-  return zoneData.map(
-    (a) =>
-      temp +
-      a[5] +
-      Math.max(0, Math.sin(((hour - 6) * pi) / 12)) * 1.7 -
-      (vent ? 1.2 : 0),
-  );
-}
 function update() {
   dirty = true;
-  beacon.visible = !!alarm;
+  person.userData.signal(!!alarm);
+  beacon.visible = !!alarm && view !== 3;
   alarmMat.color.set(alarm ? 0xff3015 : 0x19c994);
   heat.visible = mode === 2;
   air.visible = heat.visible && vent;
-  let gen = pv ? 6 * Math.max(0, Math.sin(((hour - 6) * pi) / 12)) : 0;
+  let gen =
+    pv && hour < 18
+      ? PV_PEAK * Math.max(0, Math.sin(((hour - 6) * pi) / 12))
+      : 0;
   power.visible = mode === 3 && gen > 0.001 && view === 3;
   const result = $("#result"),
     note = $("#note");
   if (mode === 1) {
+    $("#steps").innerHTML = ["监测", "呼救", "接警"]
+      .map(
+        (n, i) =>
+          '<span class="' +
+          (i === 1 && alarm === 1 ? "alarm" : i <= alarm ? "done" : "") +
+          '">' +
+          n +
+          "</span>",
+      )
+      .join("");
     result.textContent = ["运行正常", "客厅紧急求助", "救援已响应"][alarm];
     result.style.color = ["", "#d53c25", "#cf8014"][alarm];
     note.textContent = [
@@ -1254,25 +1755,23 @@ function update() {
   }
   if (mode === 2) {
     result.textContent = temp + " °C";
-    let ts = temperatures();
-    heat.children.forEach((m, i) => {
-      let t = T.MathUtils.clamp((ts[i] - 18) / 12, 0, 1);
-      m.material.color
-        .set(t < 0.5 ? 0x308ff5 : 0xfada55)
-        .lerp(
-          new T.Color(t < 0.5 ? 0xfada55 : 0xed5337),
-          t < 0.5 ? t * 2 : t * 2 - 1,
-        );
-    });
-    note.textContent =
-      "五区平均 " +
-      (ts.reduce((a, b) => a + b) / 5).toFixed(1) +
-      " °C　新风 " +
-      (vent ? "120" : "0") +
-      " m³/h";
+    const c = comfort(metric, hour, temp, vent);
+    $("#metrics").innerHTML = c.html;
+    $("#metrics")
+      .querySelectorAll("button")
+      .forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            metric = i;
+            update();
+          }),
+      );
+    heat.children.forEach((m, i) => m.material.color.set(c.colors[i]));
+    note.textContent = c.summary;
     $("#fan").textContent = vent ? "关闭新风" : "开启新风";
   }
   if (mode === 3) {
+    $("#daily").innerHTML = solarChart(hour, load, pv);
     result.textContent = gen.toFixed(2) + " kW";
     $("#watts").textContent = load.toFixed(1) + " kW";
     note.innerHTML =
@@ -1287,13 +1786,29 @@ function update() {
   }
   if (mode === 4) {
     for (let j = 0; j < 4; j++) $("#s" + j).classList.toggle("on", j === smart);
-    result.textContent = ["全屋暖光", "全屋熄灯", "客厅微光", "夜间引导"][
-      smart
-    ];
+    $("#switches").innerHTML = zoneData
+      .map(([n], i) =>
+        btn(
+          n + (lights[i].intensity ? " · 亮" : " · 关"),
+          "light" + i,
+          lights[i].intensity ? "on" : "",
+        ),
+      )
+      .join("");
+    lights.forEach(
+      (l, i) =>
+        ($("#light" + i).onclick = () => {
+          manual[i] = l.intensity ? 0 : presets[0][i];
+          updateLights();
+        }),
+    );
+    result.textContent = Object.keys(manual).length
+      ? "自定义照明"
+      : ["全屋暖光", "全屋熄灯", "客厅微光", "夜间引导"][smart];
     note.innerHTML =
       "照明开启　" +
       lights.filter((l) => l.intensity).length +
-      " / 5 区<br>空调设定　" +
+      " / 7 区<br>空调设定　" +
       ["24 °C", "关闭", "25 °C", "26 °C"][smart] +
       "<br>影音设备　" +
       (smart === 2 ? "播放中" : "待机");
@@ -1302,27 +1817,39 @@ function update() {
 }
 function tags() {
   dirty = true;
+  const vals = mode === 2 ? comfort(metric, hour, temp, vent).labels : [];
   let data = zoneData.map(([n, x, z], i) => [
-    n + (mode === 2 ? " " + temperatures()[i].toFixed(1) + "°" : ""),
+    n + (mode === 2 ? " " + vals[i] : ""),
     x,
     1.7,
     z,
   ]);
   if (view === 3)
     data = [
-      ["屋顶光伏", 0, 3.6, 0],
+      ["屋顶光伏", -2, 3.6, 0],
       ["储能电池", 6.4, 1.2, 3.3],
     ];
   if (mode === 1 && view !== 3)
     data = [
-      [["呼救按钮", "紧急求助", "已接警"][alarm], -1.3, 1.51, 2],
-      ["林女士", 0, 2.2, 2],
+      [["呼救按钮", "紧急求助", "已接警"][alarm], 2.28, 1.51, 2.38],
+      ["林女士", 0.35, 2.37, 2.38],
     ];
   if (view === 2 || !labels) data = [];
   $("#tags").innerHTML = "";
   rooms = data.map(([n, x, y, z]) => {
     let el = document.createElement("span");
     el.textContent = n;
+    if (view === 1 && mode === 0) {
+      el.classList.add("plan");
+      el.innerHTML +=
+        "<em>" +
+        zoneData
+          .find((d) => d[0] === n)
+          .slice(3, 5)
+          .reduce((a, b) => a * b, 1) +
+        " m²</em>";
+    }
+    if (n === "紧急求助") el.classList.add("risk");
     $("#tags").append(el);
     el.onclick = () => {
       if (n === "呼救按钮") $("#call").click();
@@ -1380,7 +1907,7 @@ r.domElement.addEventListener("pointerup", (e) => {
             ? ["24 °C", "待机", "25 °C", "26 °C"][smart]
             : temp + " °C")
         : g === roof
-          ? "15 组组件 · 峰值功率 6 kW"
+          ? "21 组组件 · 峰值功率 8.4 kW"
           : g.name.includes("影音")
             ? mode === 4 && smart === 2
               ? "播放中"
@@ -1458,8 +1985,8 @@ function draw() {
   // 镜头和背景静止时仅刷新角色附近像素。
   if (!repaint && !air.visible && !power.visible && !beacon.visible) {
     let bounds = new T.Box3(
-      V(-0.52, -0.1, 1.48),
-      V(0.52, 1.86, 2.52),
+      V(-0.08, -0.1, 1.72),
+      V(1.38, 2.18, 3.07),
     ).applyMatrix4(pvMatrix);
     if (bounds.min.z > 0 && bounds.max.z < 1) {
       const x0 = Math.max(0, ((bounds.min.x + 1) * innerWidth) / 2 - 4),
@@ -1507,9 +2034,11 @@ function frame(now) {
     orbit.target.lerpVectors(move.old, move.target, k);
     if (k === 1) move = null;
   }
-  orbit.update();
+  if (view === 2) walk.tick(now);
+  else orbit.update();
   cam.updateMatrixWorld();
   dome.position.copy(cam.position);
+  routes.draw();
   if (
     !eco ||
     dirty ||
