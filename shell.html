@@ -596,6 +596,24 @@
     .testing * {pointer-events:none!important}
     #progress{position:fixed;top:15%;left:50%;transform:translateX(-50%);z-index:8;background:#113e37;color:#fff;padding:10px 16px;border-radius:25px;white-space:nowrap}
     @media(max-width:420px){#full{display:none}}
+    header .glass {color:var(--ink)}
+    #tags span:focus-visible{outline:3px solid #e7a236}
+    body:has(#metrics) #tags span {text-align:center;white-space:pre;line-height:1.35}
+    body:has(#metrics) #tags span::first-line {font-weight:700;color:#bfeddc}
+    @media(max-width:1050px) {
+      body:has(#metrics) #tags span{font-size:10px;padding:3px}
+    }
+    @media(max-width:760px) {
+      body:has(#metrics) #tags span{font-size:9px;padding:3px 2px}
+      #tags span:after{height:10px}
+    }
+    @media(max-height:790px) and (min-width:761px) {
+      aside:has(#battery){padding:12px 16px}
+      aside:has(#battery) .topics,aside:has(#battery) .row{margin:4px 0}
+      aside:has(#battery) p,aside:has(#battery) input{margin:3px 0}
+      aside:has(#battery) .row button{padding:6px}
+      #daily svg{max-height:110px}
+    }
   </style>
   <body>
     <div id="tags"></div>

@@ -1276,7 +1276,8 @@ const zoneData = [
 ];
 const heat = group("温度"),
   air = group("新风"),
-  power = group("电能");
+  power = group("电能"),
+  transfer = group("电能 · 储能支路", power);
 for (const [name, x, z, w, d] of zoneData) {
   let mat = new T.MeshBasicMaterial({
     transparent: true,
@@ -1301,12 +1302,16 @@ function flow(parent, points, color) {
     parent,
   );
   trail.castShadow = false;
-  let mat = new T.MeshBasicMaterial({ color });
-  for (let i = 0; i < 10; i++) {
-    let dot = oval(0, 0, 0, 0.073, 0.073, 0.073, mat, parent);
-    dot.castShadow = false;
-    flows.push({ dot, path, i, parent });
-  }
+  const dots = new T.InstancedMesh(
+    new T.SphereGeometry(0.073, 8, 6),
+    new T.MeshBasicMaterial({ color }),
+    10,
+  );
+  dots.frustumCulled = false;
+  parent.add(dots);
+  const stream = { dots, trail, path, parent, reverse: false };
+  flows.push(stream);
+  return stream;
 }
 for (let x of [-11.4, -7, -4.68, -0.61, 2.65])
   flow(
@@ -1320,18 +1325,25 @@ for (let x of [-11.4, -7, -4.68, -0.61, 2.65])
     ],
     0x11bbff,
   );
-flow(
+const solarFlow = flow(
   power,
   [
     [-8.5, 3.45, -2.5],
     [0, 3.45, -2.5],
     [5.9, 3.45, -2.5],
     [6.5, 2.7, -2],
-    [6.55, 1, 0],
-    [6.55, 0.36, 3.1],
+    [6.54, 1.68, 0.23],
   ],
   0xffcb25,
 );
+const batteryFlow = flow(transfer, [
+  [6.54, 1.68, 0.23], [6.68, 1.44, 1.42],
+  [6.63, 1.16, 2.83], [6.44, 0.74, 3.33],
+], 0x22ced0);
+// 屋面接入配电箱，储能支路随调度结果双向流动。
+const junction = group("逆变与配电", power);
+box(6.3, 1.62, 0.23, 0.44, 0.72, 0.72, white, 0.04, junction);
+box(6.53, 1.62, 0.23, 0.03, 0.48, 0.54, dark, 0.01, junction);
 part("储能电池");
 box(6.44, 0.24, 3.33, 0.48, 0.98, 0.84, white, 0.05);
 box(6.45, 0.57, 3.76, 0.32, 0.1, 0.02, green);
@@ -1474,7 +1486,7 @@ const icons = {
 const icon = (name) => '<i data-lucide="' + name + '"></i>';
 const panel = $("aside"),
   slider = $("#hour");
-import { comfort, solarChart, PV_PEAK } from "./analytics.js";
+import { comfort, solarChart, energyAt } from "./analytics.js";
 import { createWalk } from "./walk.js";
 import { createRoutes } from "./routes.js";
 const walk = createWalk({ T, cam, orbit, scene, zoneData, canvas: r.domElement });
@@ -1495,6 +1507,7 @@ let mode = 0,
   vent = true,
   temp = 24,
   pv = true,
+  battery = false,
   smart = 0,
   load = 2.4,
   lab = null,
@@ -1549,10 +1562,10 @@ function framing() {
     small = innerWidth <= 760,
     open = !!panel.innerHTML;
   cam.aspect = a;
-  const free = small ? innerWidth * 0.93 : innerWidth - (open ? 438 : 196);
+  const free = small ? innerWidth * 0.93 : innerWidth - (open ? 452 : 210);
   const factor = Math.max(
     1,
-    (innerHeight * (view === 1 ? 1.15 : 1.25)) / Math.max(free, 270),
+    (innerHeight * (view === 1 ? 1.19 : 1.32)) / Math.max(free, 270),
     small && open ? 2.08 : 1,
   );
   cam.fov =
@@ -1562,7 +1575,7 @@ function framing() {
   cam.setViewOffset(
     innerWidth,
     innerHeight,
-    open && !small ? Math.min(128, innerWidth * 0.115) : 0,
+    small ? 0 : open ? 106 : -28,
     small ? innerHeight * (open ? 0.13 : -0.024) : 0,
     innerWidth,
     innerHeight,
@@ -1605,7 +1618,8 @@ function go(i, instant = false) {
     return;
   }
 
-  power.visible = !extended && mode === 3 && pv && hour > 6 && hour < 18 && i === 3;
+  syncEnergy();
+  beacon.visible = !!alarm && i !== 3;
   roof.visible = front.visible = i === 3 || i === 2;
   r.shadowMap.needsUpdate = true;
   const [pos, target] = views[i].map((a) => V(...a));
@@ -1684,6 +1698,7 @@ $("#reset").onclick = () => {
   labels = vent = pv = true;
   temp = 24;
   load = 2.4;
+  battery = false;
   metric = 0;
   switchMode(0);
   setTime(10);
@@ -1734,6 +1749,7 @@ function show(title, body) {
     body = '<div class="topics">' + topic.slice(1,3).map((label,i)=>
       btn(label,"topic"+i, i===Number(extended)?"on":"")).join("")+'</div>'+body;
   }
+  panel.scrollTop = 0;
   panel.innerHTML =
     row("<h2>" + title + "</h2>" + btn(icon("X"), "close")) +
     body +
@@ -1747,6 +1763,11 @@ function show(title, body) {
   $("#close").onclick = () => switchMode(0);
   createIcons({ icons });
   framing();
+}
+function residentView() {
+  if (view !== 0) go(0);
+  focusAt([0.12, 2.5, 6.52], [0.84, 0.95, 2.38]);
+  document.body.classList.add("closeup");
 }
 function switchMode(i,extra=false) {
   if(lab){
@@ -1783,7 +1804,8 @@ function switchMode(i,extra=false) {
     );
     $("#call").onclick = () => {
       alarm = (alarm + 1) % 3;
-      if (view === 3 || view === 2) go(0);
+      if (alarm === 1) residentView();
+      if (!alarm) go(0);
       update();
     };
   }
@@ -1810,10 +1832,14 @@ function switchMode(i,extra=false) {
       '21 组光伏 · 实时功率<br><b id="result"></b><div id="daily"></div><p id="note"></p>住宅负载　<span id="watts"></span><input id="load" aria-label="用电负载" type="range" min=".5" max="9" step=".1" value="' +
         load +
         '">' +
-        btn("", "grid", "primary"),
+        '<div class="row">' + btn("", "battery") + btn("", "grid") + '</div>',
     );
     $("#load").oninput = (e) => {
       load = +e.target.value;
+      update();
+    };
+    $("#battery").onclick = () => {
+      battery = !battery;
       update();
     };
     $("#grid").onclick = () => {
@@ -1846,11 +1872,23 @@ function switchMode(i,extra=false) {
     );
     routes.mount();
   }
-  go(i === 3 ? 3 : i === 5 ? 1 : 0, !cam.position.length());
+  go(i === 3 ? 3 : (i === 5 || i === 2) ? 1 : 0, !cam.position.length());
   setTime(i === 4 ? 20 : 10);
 }
 function updateLights() {
   setTime(hour);
+}
+function syncEnergy() {
+  power.visible = !extended && mode === 3 && view === 3;
+  if (extended || mode !== 3) return;
+  const e = energyAt(hour, load, pv, battery);
+  solarFlow.dots.visible = solarFlow.trail.visible = e.gen > 0;
+  transfer.visible = e.charge > 0 || e.discharge > 0;
+  batteryFlow.reverse = e.discharge > 0;
+  const color = batteryFlow.reverse ? 0x4cbcff : 0x17f6af;
+  batteryFlow.trail.material.color.set(color);
+  batteryFlow.dots.material.color.set(color);
+  return e;
 }
 function update() {
   dirty = true;
@@ -1859,11 +1897,7 @@ function update() {
   alarmMat.color.set(alarm ? 0xff3015 : 0x19c994);
   heat.visible = !extended && mode === 2;
   air.visible = heat.visible && vent;
-  let gen =
-    pv && hour < 18
-      ? PV_PEAK * Math.max(0, Math.sin(((hour - 6) * pi) / 12))
-      : 0;
-  power.visible = !extended && mode === 3 && gen > 0.001 && view === 3;
+  const energy = syncEnergy();
   if(extended) return tags();
   const result = $("#result"),
     note = $("#note");
@@ -1905,18 +1939,18 @@ function update() {
     $("#fan").textContent = vent ? "关闭新风" : "开启新风";
   }
   if (mode === 3) {
-    $("#daily").innerHTML = solarChart(hour, load, pv);
+    const { gen, grid, charge, discharge, direct, surplus, soc } = energy;
+    $("#daily").innerHTML = solarChart(hour, load, pv, battery);
     result.textContent = gen.toFixed(2) + " kW";
     $("#watts").textContent = load.toFixed(1) + " kW";
-    note.innerHTML =
-      "电网购电　" +
-      Math.max(0, load - gen).toFixed(2) +
-      " kW<br>储能输入　" +
-      Math.max(0, gen - load).toFixed(2) +
-      " kW<br>相较纯电网供电，购电减少 " +
-      Math.min(100, (gen / load) * 100).toFixed(0) +
-      "%";
-    $("#grid").textContent = pv ? "关闭光伏，对比购电" : "启用光伏";
+    note.innerHTML = `电网购电 ${grid.toFixed(2)} kW　直供 ${direct.toFixed(2)} kW<br>` +
+      (battery ? `电池 ${soc.toFixed(1)}% · ${discharge ? "放电" : "充电"} ${(discharge || charge).toFixed(2)} kW<br>` : "") +
+      `未利用余电 ${surplus.toFixed(2)} kW`;
+    $("#battery").textContent = battery ? "储能已开 · 12 kWh" : "启用储能";
+    $("#battery").classList.toggle("on", battery);
+    $("#battery").setAttribute("aria-pressed", String(battery));
+    $("#grid").textContent = pv ? "关闭光伏" : "启用光伏";
+    $("#grid").classList.toggle("on", pv);
   }
   if (mode === 4) {
     for (let j = 0; j < 4; j++) $("#s" + j).classList.toggle("on", j === smart);
@@ -1953,7 +1987,7 @@ function tags() {
   dirty = true;
   const vals = mode === 2 ? comfort(metric, hour, temp, vent).labels : [];
   let data = zoneData.map(([n, x, z], i) => [
-    n + (mode === 2 ? " " + vals[i] : ""),
+    n + (mode === 2 ? "\n" + vals[i] : ""),
     x,
     1.7,
     z,
@@ -1961,12 +1995,12 @@ function tags() {
   if (view === 3)
     data = [
       ["屋顶光伏", -2, 3.6, 0],
-      ["储能电池", 6.4, 1.2, 3.3],
+      [mode === 3 && battery ? "储能 " + energyAt(hour, load, pv, battery).soc.toFixed(0) + "%" : "储能电池", 6.4, 1.2, 3.3],
     ];
   if (mode === 1 && view !== 3)
     data = [
-      [["呼救按钮", "紧急求助", "已接警"][alarm], 2.28, 1.51, 2.38],
-      ["林女士", 0.35, 2.37, 2.38],
+      [["呼救按钮", "紧急求助", "已接警"][alarm], alarm ? 1.43 : 2.28, alarm ? 1.18 : 1.51, 2.38],
+      ["林女士", 0.35, alarm ? 1.92 : 2.37, 2.38],
     ];
   if(extended) data = mode===3 ?
     [["南翼集水沟",-1.63,3.22,6.4],["过滤器",-1.56,1.16,8.93],["蓄水池",3.45,-0.24,10.72],["喷灌",-5.5,0.45,10.14]] : [];
@@ -1978,6 +2012,7 @@ function tags() {
   rooms = data.map(([n, x, y, z]) => {
     let el = document.createElement("span");
     el.textContent = n;
+    if (view === 1 && mode === 2) el.classList.add("plan");
     if (view === 1 && mode === 0) {
       el.classList.add("plan");
       el.innerHTML +=
@@ -1990,8 +2025,18 @@ function tags() {
     }
     if (n === "紧急求助") el.classList.add("risk");
     $("#tags").append(el);
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.onkeydown = e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        el.click();
+      }
+    };
     el.onclick = () => {
       if (n === "呼救按钮") $("#call").click();
+      else if (n.startsWith("储能")) focusAt([12.7, 3.7, 4.2], [6.43, 1.31, 1.91]);
+      else if (mode === 1) residentView();
       else {
         move = {
           start: performance.now(),
@@ -2174,7 +2219,7 @@ const bench = benchmark({
     orbit.enabled = false;
   },
   apply(index, elapsed) {
-    const step = Math.floor(elapsed / 3);
+    const step = Math.floor(elapsed * (index === 2 ? zoneData.length : 10) / 30);
     if (index === 1) {
       const angle = elapsed * pi / 15, radius = 33 + 5 * Math.sin(angle * 3);
       const [x, , z] = views[0][1];
@@ -2203,17 +2248,18 @@ window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "q") quality();
   if (e.key.toLowerCase() === "f") {
     debug = !debug;
-    $("#status").textContent = debug ? fps + " FPS" : "系统在线　/　模拟数据";
+    $("#status").textContent = debug ? fps + " FPS" : (eco ? "性能模式" : "画质模式") + "　/　模拟数据";
   }
 });
 let count = 0,
   last = performance.now(),
   fps = 0;
+const flowMatrix = new T.Matrix4(), flowPoint = V();
 function frame(now) {
   bench.before();
   let t = now / 1000;
   if (move) {
-    let k = Math.min(1, (now - move.start) / 700);
+    let k = T.MathUtils.clamp((now - move.start) / 700, 0, 1);
     k = k * k * (3 - 2 * k);
     cam.position.lerpVectors(move.from, move.to, k);
     orbit.target.lerpVectors(move.old, move.target, k);
@@ -2243,8 +2289,15 @@ function frame(now) {
       m.scale.setScalar(0.2 + k);
       m.material.opacity = 1 - k;
     });
-  for (let { dot, path, i, parent } of flows)
-    if (parent.visible) path.getPointAt((t * 0.24 + i * 0.1) % 1, dot.position);
+  for (const { dots, path, parent, reverse } of flows) {
+    if (!parent.visible || !dots.visible || (parent === transfer && !power.visible)) continue;
+    for (let i = 0; i < dots.count; i++) {
+      const u = (t * 0.24 + i / dots.count) % 1;
+      path.getPointAt(reverse ? 1 - u : u, flowPoint);
+      dots.setMatrixAt(i, flowMatrix.makeTranslation(flowPoint));
+    }
+    dots.instanceMatrix.needsUpdate = true;
+  }
   lab?.tick(t);
   person.userData.animate(t);
   draw();
