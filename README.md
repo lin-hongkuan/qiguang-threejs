@@ -4,7 +4,7 @@
 
 ![栖光住宅剖视图，左侧为艺体翼及映枫池，前方为长辈房和家庭厅，右侧为客厅与露台](docs/overview.png)
 
-[下载离线程序](https://github.com/lin-hongkuan/qiguang-threejs/raw/refs/heads/main/index.html) · [下载答辩 PPTX](https://github.com/lin-hongkuan/qiguang-threejs/raw/refs/heads/main/docs/Qiguang.pptx) · [评分要求与验收清单](REQUIREMENTS.md)
+[下载离线程序](https://github.com/lin-hongkuan/qiguang-threejs/raw/refs/heads/main/index.html) · [下载答辩 PPTX](https://github.com/lin-hongkuan/qiguang-threejs/raw/refs/heads/main/docs/Qiguang.pptx) · [评分要求与验收清单](REQUIREMENTS.md) · [测试记录](docs/VALIDATION.md)
 
 ## 启动
 
