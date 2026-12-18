@@ -7,6 +7,8 @@
   "name": "qiguang",
   "version": "1.0.0",
   "scripts": {
-    "build": "node build.cjs"
-  }
+    "build": "node build.cjs",
+    "test": "node --test"
+  },
+  "type": "module"
 }

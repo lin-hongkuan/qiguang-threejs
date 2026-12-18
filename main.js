@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   createIcons,
   House,
+  Gauge,
   ShieldCheck,
   Wind,
   Leaf,
@@ -45,17 +46,18 @@ const sun = new T.DirectionalLight(0xffedd3, 2),
   sky = new T.HemisphereLight(0xfffaff, 0xc5c1ae, 1.8);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
-  left: -15,
-  right: 15,
-  top: 15,
-  bottom: -15,
+  left: -17,
+  right: 17,
+  top: 17,
+  bottom: -17,
   near: 0.1,
   far: 60,
 });
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.022;
 sun.shadow.bias = -0.00025;
-scene.add(sun, sky);
+sun.target.position.set(-4, 0, 2);
+scene.add(sun, sky, sun.target);
 let seed = 124,
   rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const white = 0xfff8e8,
@@ -168,7 +170,7 @@ function plant(x, y, z, s) {
 // 南庭预留可拆卸草坪，剖开后能看到蓄水池和管线。
 const hatch = group("庭院 · 水池盖板");
 for (const [x0,x1,z0,z1,p] of [
-  [-12.3,8.3,-6.3,7.2,obj], [-12.3,1.6,7.2,11.3,obj],
+  [-16.3,8.3,-6.3,7.2,obj], [-16.3,1.6,7.2,11.3,obj],
   [5.6,8.3,7.2,11.3,obj], [1.6,5.6,7.2,11.3,hatch],
 ]) {
   const x=(x0+x1)/2, z=(z0+z1)/2;
@@ -264,10 +266,10 @@ function tree(x, z, s) {
   }
 }
 for (let a of [
-  [-11.18, 2.1, 0.94],
-  [-11.24, 7.5, 1.08],
+  [-15.18, 2.1, 0.94],
+  [-10.76, -5.3, 1.03],
   [7.03, 9.7, 1.21],
-  [-11.33, -3.6, 1.22],
+  [-15.33, -3.6, 1.22],
   [-5, -5.44, 1.05],
   [7.13, -5.13, 1.27],
   [7.36, 5.35, 0.86],
@@ -275,9 +277,10 @@ for (let a of [
 ])
   tree(...a);
 for (let i = 0; i < 110; i++) {
-  let x = rand() * 19 - 11.5,
+  let x = rand() * 23 - 15.5,
     z = i < 45 ? -5.35 : i < 73 ? 9.95 : rand() * 15 - 5;
-  if (i >= 73) x = -11.56;
+  if (i >= 73) x = -15.56;
+  else if (z > 4 && x < -10) continue;
   if (z > 4 && x > -2.4) continue;
   let s = 0.17 + 0.34 * rand(),
     centerZ = z + rand() * 0.47;
@@ -305,9 +308,9 @@ for (let i = 0; i < 110; i++) {
 }
 // 低矮庭院边界及花坛
 for (const [x, z, w, d] of [
-  [-6.84, 11.089, 10.51, 0.097],
-  [-2, -6.054, 19.93, 0.094],
-  [-12.07, 2.52, 0.095, 17.01],
+  [-8.84, 11.089, 14.51, 0.097],
+  [-4, -6.054, 23.93, 0.094],
+  [-16.07, 2.52, 0.095, 17.01],
   [8.07, 2.52, 0.095, 17.01],
 ]) {
   box(x, -0.151, z, w, 0.198, d, 0xad9977);
@@ -988,7 +991,7 @@ for (const roomPart of scene.children) {
     roomPart.position.set(-0.70,0,-0.02);
 }
 
-// 西翼：次卧和双面采光书房
+// 西翼：次卧和通往画室的书房
 {
   const teal = 0x456e77,
     lake = 0x86b6bb,
@@ -1052,9 +1055,8 @@ for (const roomPart of scene.children) {
     facade(-7.99, z, 2.46, false, z === -4);
     facade(-6.38, z, 0.76);
   }
-  facade(-10, -1.39, 5.06, true);
-  facade(-10, 2.42, 2.56, true, true);
-  facade(-10, 3.81, 0.22, true);
+  facade(-10, -1.76, 4.32, true);
+  facade(-10, 2.76, 2.32, true);
   part("次卧 · 隔断与移门");
   for (let [x, w] of [
     [-8.76, 2.32],
@@ -1153,9 +1155,9 @@ for (const roomPart of scene.children) {
     }
   }
   plant(-9.479, 1.847, 0.307, 0.548);
-  part("书房 · 临窗工作站");
-  box(-9.47, 0.77, 2.59, 0.77, 0.06, 2.2, cedar, 0.019);
-  for (let z of [1.6, 3.58])
+  part("书房 · 工作站").position.z = 0.16;
+  box(-9.47, 0.77, 2.55, 0.77, 0.06, 2.10, cedar, 0.019);
+  for (let z of [1.6, 3.52])
     for (let x of [-9.75, -9.19]) box(x, 0.382, z, 0.06, 0.716, 0.06, dark);
   box(-9.49, 0.487, 3.303, 0.641, 0.505, 0.43, white, 0.018);
   for (let y of [0.362, 0.61]) {
@@ -1226,7 +1228,12 @@ for (const roomPart of scene.children) {
 }
 
 import { buildWing } from "./wing.js";
-buildWing({T,box,oval,cyl,rod,part,plant,wall,windowWall,front,roof,white,dark,oak,brass,glass,green});
+import { buildStudio } from "./studio.js";
+import { buildGarden } from "./garden.js";
+const kit = { T, box, oval, cyl, rod, mesh, part, plant, front, roof, white, dark, oak, brass, glass, green };
+buildWing(kit);
+buildStudio(kit);
+buildGarden(kit);
 
 // HUMAN
 import { resident } from "./human.js";
@@ -1264,6 +1271,8 @@ const zoneData = [
   ["书房", -8, 2, 4, 4, 0.6],
   ["长辈房",-8,6.5,4,5,0.1],
   ["家庭厅",-4,6.5,4,5,0.5],
+  ["健身房",-12,-2,4,4,0.8],
+  ["画室",-12,2,4,4,0.3],
 ];
 const heat = group("温度"),
   air = group("新风"),
@@ -1299,7 +1308,7 @@ function flow(parent, points, color) {
     flows.push({ dot, path, i, parent });
   }
 }
-for (let x of [-7, -4.68, -0.61, 2.65])
+for (let x of [-11.4, -7, -4.68, -0.61, 2.65])
   flow(
     air,
     [
@@ -1352,12 +1361,15 @@ for (let [x, z, w, d, y] of [
   [-5.375,7.34,1.8,3.2,0.054], [-3.7,1.98,3.36,2.74,0.029],
   [-8.8,-2.49,2.5,3.21,0.029], [4.66,-1.975,3.4,2.96,0.059],
   [-8.59,2.5,1.33,1.15,0.029], [3.62,6.58,4.6,1.7,-0.245],
-  [7.03, 9.7, 3.6, 3.6, -0.246], [-11.24, 7.5,3.2,3.2,-0.246],
+  [7.03, 9.7, 3.6, 3.6, -0.246], [-15.33,-3.6,3.2,3.2,-0.246],
   [0.62, 2.38, 0.95, 0.68, 0.029],
   [2, 2.38, 1.9, 3, 0.07],
   [3.7, 1.402, 1.8, 1.65, 0.071],
-  [-2, 2.55, 33, 28, -0.94],
-  [-11, 3, 3, 3, -0.246],
+  [-4, 2.55, 39, 28, -0.94],
+  [-15.18, 2.1, 3, 3, -0.246],
+  [-13.12,-2.24,1.6,2.7,0.05],
+  [-13.17,1.61,1.5,1.56,0.029],
+  [-12.08,1.67,0.87,0.87,0.029],
   [7.27, 4.8, 3, 3, -0.245],
 ]) {
   let m = mesh(new T.PlaneGeometry(w, d), contact, x, y, z);
@@ -1385,7 +1397,7 @@ const woodMap = new T.CanvasTexture(grain);
 woodMap.colorSpace = T.SRGBColorSpace;
 woodMap.wrapS = woodMap.wrapT = T.RepeatWrapping;
 woodMap.anisotropy = 4;
-for (const floor of ["橡木地板", "西翼 · 橡木地板", "南翼 · 橡木地板"].map(
+for (const floor of ["橡木地板", "西翼 · 橡木地板", "南翼 · 橡木地板", "艺体翼 · 橡木地板"].map(
   (n) => scene.getObjectByName(n).children[0],
 )) {
   floor.material = solid.clone();
@@ -1442,6 +1454,7 @@ function highlight(group) {
 
 const icons = {
   House,
+  Gauge,
   ShieldCheck,
   Wind,
   Leaf,
@@ -1464,15 +1477,15 @@ const panel = $("aside"),
 import { comfort, solarChart, PV_PEAK } from "./analytics.js";
 import { createWalk } from "./walk.js";
 import { createRoutes } from "./routes.js";
-const walk = createWalk({ T, cam, orbit, scene, canvas: r.domElement });
+const walk = createWalk({ T, cam, orbit, scene, zoneData, canvas: r.domElement });
 const routes = createRoutes(T, cam, walk);
 let metric = 0,
   manual = {};
 const presets = [
-  [16, 14, 12, 6, 9, 6, 8, 9, 14],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [3, 1, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 2, 2, 1, 0, 2, 1],
+  [16, 14, 12, 6, 9, 6, 8, 9, 14, 11, 14],
+  zoneData.map(() => 0),
+  [3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 2, 2, 1, 0, 2, 1, 0, 0],
 ];
 let mode = 0,
   view = 0,
@@ -1490,20 +1503,20 @@ let mode = 0,
   active = null;
 const views = [
   [
-    [4.8, 22.4, 33.3],
-    [-2, 0.16, 3.46],
+    [1.1, 23.6, 35.2],
+    [-4.25, 0.16, 3.38],
   ],
   [
-    [-2, 37.5, 2.501],
-    [-2, 0.32, 2.5],
+    [-4, 37.5, 2.501],
+    [-4, 0.32, 2.5],
   ],
   [
     [0.79, 1.55, 3.67],
     [-2.15, 1.04, 0.8],
   ],
   [
-    [11, 17, 34],
-    [-2, 0.72, 2.5],
+    [9, 19, 36],
+    [-4, 0.72, 2.5],
   ],
 ];
 import { createFire } from "./fire.js";
@@ -1539,7 +1552,7 @@ function framing() {
   const free = small ? innerWidth * 0.93 : innerWidth - (open ? 438 : 196);
   const factor = Math.max(
     1,
-    (innerHeight * (view === 1 ? 1.03 : 1.12)) / Math.max(free, 270),
+    (innerHeight * (view === 1 ? 1.15 : 1.25)) / Math.max(free, 270),
     small && open ? 2.08 : 1,
   );
   cam.fov =
@@ -1612,7 +1625,7 @@ function go(i, instant = false) {
       target,
     };
   if (extended && i===3) overview();
-  if (extended && mode===1 && i===1) focusAt([-2,26,0.101],[-2,0,0.10]);
+  if (extended && mode===1 && i===1) focusAt([-3.8,32,1.601],[-3.8,0,1.6]);
   if (extended && mode===2 && i===1) focusAt([-2,32,2.501],[-2,0,2.50]);
   framing();
   document
@@ -1660,6 +1673,7 @@ menu(
 );
 $("#logo").innerHTML = icon("House");
 $(".clock i").outerHTML = icon("Sun");
+$("#test").innerHTML = icon("Gauge");
 $("#reset").innerHTML = icon("RotateCcw");
 $("#full").innerHTML = icon("Maximize");
 $("#full").onclick = () =>
@@ -1828,7 +1842,7 @@ function switchMode(i,extra=false) {
   if (i === 5) {
     show(
       "户型 · 生活动线",
-      '<p>三卧室 · 双起居空间 · 独立书房<br>主楼 128 m² ＋ 南翼 40 m²</p><div id="choices"></div>预计步行距离<br><b id="routeLength"></b><p id="routeTip"></p><small>按 4 cm 网格绕开家具，模拟通行半径 20 cm。距离为平面估算。</small>',
+      '<p>三卧室 · 双起居空间 · 独立书房<br>主楼 128 m² · 南翼 40 m² · 艺体翼 32 m²</p><div id="choices"></div>预计步行距离<br><b id="routeLength"></b><p id="routeTip"></p><small>按 4 cm 网格绕开家具，模拟通行半径 20 cm。距离为平面估算。</small>',
     );
     routes.mount();
   }
@@ -1928,7 +1942,7 @@ function update() {
     note.innerHTML =
       "照明开启　" +
       lights.filter((l) => l.intensity).length +
-      " / 9 区<br>空调设定　" +
+      " / " + zoneData.length + " 区<br>空调设定　" +
       ["24 °C", "关闭", "25 °C", "26 °C"][smart] +
       "<br>影音设备　" +
       (smart === 2 ? "播放中" : "待机");
@@ -2146,8 +2160,46 @@ function draw() {
 
 createIcons({ icons });
 switchMode(0);
+import { benchmark } from "./benchmark.js";
+let lastStep;
+const bench = benchmark({
+  renderer: r,
+  quality: () => eco ? "性能模式" : "画质模式",
+  prepare(index) {
+    lastStep = -1;
+    if (index === 0) $("#reset").click();
+    if (index === 2) go(2);
+    if (index === 3) switchMode(2);
+    if (index === 4) switchMode(4);
+    orbit.enabled = false;
+  },
+  apply(index, elapsed) {
+    const step = Math.floor(elapsed / 3);
+    if (index === 1) {
+      const angle = elapsed * pi / 15, radius = 33 + 5 * Math.sin(angle * 3);
+      const [x, , z] = views[0][1];
+      cam.position.set(x + radius * Math.sin(angle), 22, z + radius * Math.cos(angle));
+    } else if (index === 2) {
+      if (lastStep !== step) walk.teleport(step % zoneData.length);
+      walk.advance(Math.sin(elapsed * pi / 1.5));
+    } else if (lastStep !== step) {
+      if (index === 3) {
+        metric = step % 4;
+        setTime(7 + step);
+      }
+      if (index === 4) $("#s" + (step % 4)).click();
+    }
+    lastStep = step;
+  },
+  finish() {
+    orbit.enabled = true;
+    $("#reset").click();
+  },
+});
 let debug = false;
 window.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || $("#benchmark").open) return;
+  if (e.key.toLowerCase() === "b") bench.open();
   if (e.key.toLowerCase() === "q") quality();
   if (e.key.toLowerCase() === "f") {
     debug = !debug;
@@ -2158,6 +2210,7 @@ let count = 0,
   last = performance.now(),
   fps = 0;
 function frame(now) {
+  bench.before();
   let t = now / 1000;
   if (move) {
     let k = Math.min(1, (now - move.start) / 700);
@@ -2195,6 +2248,7 @@ function frame(now) {
   lab?.tick(t);
   person.userData.animate(t);
   draw();
+  bench.after();
   count++;
   if (now - last > 1200) {
     fps = ((count * 1000) / (now - last)).toFixed(1);

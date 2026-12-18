@@ -1,5 +1,7 @@
 // 以紧凑型轮椅的外接圆近似平面扫掠范围。1.50 m 为演示回转目标。
-const radius = 0.5;
+const chairRadius = 0.5;
+const testDiameters = [1, 1.1, 1.2];
+const stoolRadius = 0.24;
 const turnDiameter = 1.5;
 const trips = [
   ["长辈房 → 卫浴", [-8.1, 5.1], [-0.45, -1.5], [-0.61, 0]],
@@ -9,11 +11,20 @@ const trips = [
 ];
 
 // 原地转向与直线行驶分段执行，避免在急弯直接插值穿过障碍物。
-function analyze(path, walk) {
+function analyze(path, walk, avoid) {
+  // 与寻路使用相同的临时障碍；报告值是沿路径的近似净空，非门宽实测值。
+  function diameterAt(x, z) {
+    let radius = walk.clearance(x, z);
+    for (const [cx, cz, r] of avoid)
+      radius = Math.min(radius, Math.hypot(x - cx, z - cz) - r);
+    return 2 * radius;
+  }
   let length = 0,
     duration = 0,
     gap = Infinity,
+    tightest,
     angle,
+    heading = 0,
     corner;
   const stages = [];
   for (let i = 1; i < path.length; i++) {
@@ -29,7 +40,7 @@ function analyze(path, walk) {
         Math.cos(target - angle),
       );
       if (Math.abs(turn) > Math.PI / 9) {
-        const diameter = 2 * walk.clearance(x, z);
+        const diameter = diameterAt(x, z);
         if (!corner || diameter < corner.diameter) corner = { x, z, diameter };
       }
       if (Math.abs(turn) > 0.001) {
@@ -40,6 +51,7 @@ function analyze(path, walk) {
           dx: 0,
           dz: 0,
           angle,
+          heading,
           turn,
           dist: 0,
           length,
@@ -47,15 +59,19 @@ function analyze(path, walk) {
           seconds,
         });
         duration += seconds;
+        heading += turn;
       }
     }
     angle = target;
     const steps = Math.ceil(dist / 0.02);
-    for (let j = 0; j <= steps; j++)
-      gap = Math.min(
-        gap,
-        2 * walk.clearance(x + (dx * j) / steps, z + (dz * j) / steps),
-      );
+    for (let j = 0; j <= steps; j++) {
+      const a = x + (dx * j) / steps, b = z + (dz * j) / steps;
+      const diameter = diameterAt(a, b);
+      if (diameter < gap) {
+        gap = diameter;
+        tightest = [a, b];
+      }
+    }
     const seconds = dist / 1.1;
     stages.push({
       x,
@@ -63,6 +79,7 @@ function analyze(path, walk) {
       dx,
       dz,
       angle,
+      heading,
       turn: 0,
       dist,
       length,
@@ -72,7 +89,7 @@ function analyze(path, walk) {
     duration += seconds;
     length += dist;
   }
-  return { stages, length, duration, gap, corner };
+  return { stages, length, duration, gap, tightest, corner };
 }
 
 export function createAccess({
@@ -189,7 +206,7 @@ export function createAccess({
   vehicle.add(contact);
 
   // 对照试验的圆凳与避障区使用同一圆心和半径。
-  cyl(0, 0.427, 0, 0.24, 0.086, 0xe45737, 0.24, stool);
+  cyl(0, 0.427, 0, stoolRadius, 0.086, 0xe45737, stoolRadius, stool);
   cyl(0, 0.364, 0, 0.214, 0.04, 0xc08b5c, 0.214, stool);
   for (const x of [-0.128, 0.128])
     for (const z of [-0.128, 0.128])
@@ -215,19 +232,31 @@ export function createAccess({
     m.rotation.x = -Math.PI / 2;
     route.add(m);
   }
+  const footprint = new T.Mesh(
+    new T.RingGeometry(0.953, 1, 48),
+    new T.MeshBasicMaterial({ color: 0x058d98, side: T.DoubleSide }),
+  );
+  footprint.rotation.x = -Math.PI / 2;
+  footprint.position.y = 0.051;
+  vehicle.add(footprint);
+
   let selected = 0,
+    diameter = 2 * chairRadius,
     impeded = false,
     elapsed = 0,
     last,
     playing = false,
     report;
-  let play, progress, obstacles, summary, note, buttons;
+  let play, progress, obstacles, summary, note, buttons, sizes;
   function drawPath(path) {
     clearMeshes(route);
     const [, start, goal, obstacle] = trips[selected];
     ring(...start, 0.35, 0x137fa1);
     ring(...goal, 0.36, 0x039271);
     if (impeded) ring(...obstacle, 0.48, 0xff4428);
+    // 受阻时只标出基准路线的最窄点，不显示不可行的行车线。
+    if (!path.length && report.tightest)
+      ring(...report.tightest, diameter / 2, 0xff4428);
     if (!path.length) return;
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1],
@@ -282,15 +311,22 @@ export function createAccess({
       z = s.z + s.dz * k;
     vehicle.position.set(x, z < 0 && x < 1 ? 0.039 : 0.025, z);
     vehicle.rotation.y = s.angle + s.turn * k;
-    for (const wheel of wheels)
-      wheel.rotation.x = (s.length + s.dist * k) / 0.282;
+    // 两个驱动轮按各自的弧长滚动，原地转向时反向旋转。
+    for (const wheel of wheels) {
+      const arc = (s.heading + s.turn * k) * wheel.position.x;
+      wheel.rotation.x = (s.length + s.dist * k - arc) / 0.282;
+    }
     progress.value = elapsed / duration;
   }
   function assess() {
     const [, from, to, [x, z]] = trips[selected];
-    const avoid = impeded ? [[x, z, 0.24]] : [];
-    const path = walk.route(from, to, { radius, avoid, strict: true });
-    report = analyze(path, walk);
+    const avoid = impeded ? [[x, z, stoolRadius]] : [];
+    const path = walk.route(from, to, { radius: diameter / 2, avoid, strict: true });
+    // 大半径受阻时，用同一路线请求对照不加余量的外接圆。
+    const baseline = !path.length && diameter > 2 * chairRadius
+      ? walk.route(from, to, { radius: chairRadius, avoid, strict: true })
+      : [];
+    report = analyze(path.length ? path : baseline, walk, avoid);
     playing = false;
     last = undefined;
     elapsed = 0;
@@ -298,8 +334,14 @@ export function createAccess({
     stool.visible = impeded;
     stool.position.set(x, 0.03, z);
     vehicle.visible = !!path.length;
-    buttons.forEach((b, i) => b.classList.toggle("on", i === selected));
-    obstacles.textContent = impeded ? "移开圆凳，重新检测" : "在门口放置圆凳";
+    footprint.scale.setScalar(diameter / 2);
+    function mark(b, on) {
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    buttons.forEach((b, i) => mark(b, i === selected));
+    sizes.forEach((b, i) => mark(b, testDiameters[i] === diameter));
+    obstacles.textContent = impeded ? "移开圆凳" : "在门口放置圆凳";
     play.disabled = !path.length;
     play.style.opacity = path.length ? "1" : ".5";
     play.textContent = path.length ? "开始试行" : "无法试行";
@@ -308,9 +350,13 @@ export function createAccess({
       ? report.length.toFixed(1) + " m"
       : "路线受阻";
     if (!path.length) {
-      note.textContent = impeded
-        ? "红圈标记门口的圆凳。轮椅没有足够净空，请移开圆凳。"
-        : "在当前净空条件下，未找到可通行路线。";
+      if (baseline.length)
+        note.textContent = "按 1.00 m 可通行，基准路线红圈处仅约 " +
+          report.gap.toFixed(2) + " m。增大余量后未找到路线。";
+      else
+        note.textContent = impeded
+          ? "红圈标记门口的圆凳。轮椅没有足够净空，请移开圆凳。"
+          : "在当前净空条件下，未找到可通行路线。";
     } else {
       const corner = report.corner;
       note.innerHTML =
@@ -319,23 +365,23 @@ export function createAccess({
         " m。<br>" +
         (!corner
           ? "沿线没有大于 20° 的转角。"
-          : "最紧转角净空约 " +
+          : "转角 " +
             corner.diameter.toFixed(2) +
-            " m，" +
             (corner.diameter < turnDiameter
-              ? "橙圈处无法原地完成目标回转。"
-              : "绿圈处满足目标回转空间。"));
+              ? " m，橙圈处回转空间不足。"
+              : " m，绿圈处满足回转目标。"));
     }
     drawPath(path);
-    locate();
+    if (path.length) locate();
     refresh();
   }
   function mount(container) {
     container.innerHTML =
-      '<div class="row"></div><b aria-live="polite"></b><p></p>' +
+      '<div class="row"></div><small>检测直径（含预留空间）</small>' +
+      '<div class="row" data-sizes></div><b aria-live="polite"></b><p></p>' +
       '<progress style="width:100%;height:7px;accent-color:#146958" aria-label="轮椅试行进度" value="0" max="1"></progress>' +
-      '<button class="primary"></button><button style="width:100%;margin:7px 0 12px"></button>' +
-      "<small>4 cm 栅格 · 轮椅外接圆直径 1.00 m，转角回转目标 1.50 m。仅作平面模拟。</small>";
+      '<div class="row"><button class="primary" style="margin:0"></button><button></button></div>' +
+      "<small>外接圆 1.00 m，回转目标 1.50 m。按 4 cm 栅格估算，仅作平面模拟。</small>";
     const list = container.querySelector(".row");
     [play, obstacles] = container.querySelectorAll("button");
     summary = container.querySelector("b");
@@ -353,8 +399,21 @@ export function createAccess({
       list.append(b);
       return b;
     });
+    sizes = testDiameters.map((size) => {
+      const b = document.createElement("button");
+      b.textContent = size.toFixed(2) + " m";
+      b.onclick = () => {
+        diameter = size;
+        assess();
+      };
+      container.querySelector("[data-sizes]").append(b);
+      return b;
+    });
     play.onclick = () => {
-      if (elapsed >= report.duration) elapsed = 0;
+      if (elapsed >= report.duration) {
+        elapsed = 0;
+        summary.textContent = report.length.toFixed(1) + " m";
+      }
       playing = !playing;
       last = undefined;
       play.textContent = playing ? "暂停试行" : "继续试行";
@@ -375,7 +434,8 @@ export function createAccess({
     last = t;
     locate();
     if (elapsed >= report.duration) {
-      play.textContent = "已到达 · 重新试行";
+      play.textContent = "重新试行";
+      summary.textContent = "已到达 · " + report.length.toFixed(1) + " m";
       playing = false;
     }
   }

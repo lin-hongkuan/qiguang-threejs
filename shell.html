@@ -584,13 +584,25 @@
       nav svg{width:17px;height:17px}
       nav{gap:1px}
     }
+      #benchmark {color:var(--ink);width:min(410px,90vw);border:none;border-radius:18px;padding:24px}
+    #benchmark::backdrop {background:#10231f66}
+    #benchmark table {width:100%;font-size:13px;text-align:right;border-collapse:collapse}
+    #benchmark th,#benchmark td {padding:8px 0;border-bottom:1px solid #d5e2dc}
+    #benchmark :is(td,th):first-child{text-align:left}
+    #benchmark tr:last-child {font-weight:700}
+    #benchmark form{display:flex;justify-content:end;gap:4px}
+    #benchmark [hidden]{display:none}
+    #benchmark button{padding:10px}
+    .testing * {pointer-events:none!important}
+    #progress{position:fixed;top:15%;left:50%;transform:translateX(-50%);z-index:8;background:#113e37;color:#fff;padding:10px 16px;border-radius:25px;white-space:nowrap}
+    @media(max-width:420px){#full{display:none}}
   </style>
   <body>
     <div id="tags"></div>
     <header>
       <div class="row identity">
         <div id="logo"></div>
-        <strong>栖光</strong><span class="sub">好房子三维可视化系统<small>庭院住宅　·　约 168 m²　/　9 个分区</small></span>
+        <strong>栖光</strong><span class="sub">好房子三维可视化系统<small>庭院住宅　·　约 200 m²　/　11 个分区</small></span>
       </div>
       <div class="row">
         <label class="row glass clock"
@@ -602,7 +614,8 @@
             min="6"
             max="21"
             value="10" /></label
-        ><button class="glass square" title="重置系统" id="reset"></button
+        ><button class="glass square" title="帧率测试 (B)" id="test" aria-label="帧率测试"></button>
+        <button class="glass square" title="重置系统" id="reset"></button
         ><button class="glass square" title="切换全屏" id="full"></button>
       </div>
     </header>
@@ -611,6 +624,15 @@
     <footer aria-label="相机与标注"></footer>
     <div id="status">画质模式　/　模拟数据</div>
     <div id="tip">拖动旋转　·　滚轮缩放　·　点击查看</div>
+    <div id="progress" hidden></div>
+    <dialog id="benchmark" aria-labelledby="benchmark-heading">
+      <h2 id="benchmark-heading">帧率测试</h2>
+      <section></section>
+      <form method="dialog">
+        <button id="save-test" type="button">导出记录</button>
+        <button>关闭</button><button id="start-test" class="primary" type="button">开始测试</button>
+      </form>
+    </dialog>
     <script>
       /*APP*/
     </script>

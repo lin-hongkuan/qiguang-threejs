@@ -7,20 +7,23 @@ const sources = [
 const origins = [
   ["主卧", [2.72, -1.58]],
   ["次卧", [-7, -1.6]],
+  ["长辈房", [-8.1, 5.1]],
+  ["健身房", [-11.31, -0.89]],
 ];
 const exits = [
   ["入户门", [0, 3.65]],
   ["露台门", [3.34, 3.65]],
 ];
 
-function escapeRoute(walk, source, origin) {
+function escapeRoutes(walk, source, origin) {
   const [x, , z] = source.at;
   const avoid = [[x, z, source.radius]];
   // 连续的禁行圆覆盖厨房门洞，包含卷帘两端导轨。
   for (let i = 0; i < 10; i++) avoid.push([-5.82 + i * 0.4, 0, 0.22]);
-  for (const [exit, end] of exits) {
+  // 同时检测两个门，保留各自的结果，切换比较时不用重复寻路。
+  return exits.map(([exit, end]) => {
     const path = walk.route(origin, end, { avoid, radius: 0.2, strict: true });
-    if (path.length < 2) continue;
+    if (path.length < 2) return null;
     // 在折线上按实际距离匀速移动，保留每个拐角，不用平滑曲线跨过家具。
     const dist = [0];
     for (let i = 1; i < path.length; i++) {
@@ -35,8 +38,7 @@ function escapeRoute(walk, source, origin) {
       object.position.set(a + k * (c - a), 0.17, b + k * (d - b));
     }
     return { exit, path, length: dist.at(-1), sample };
-  }
-  return null;
+  });
 }
 
 export function createFire({ T, scene, group, box, oval, cyl, rod, batch, walk, refresh }) {
@@ -120,7 +122,7 @@ export function createFire({ T, scene, group, box, oval, cyl, rod, batch, walk, 
     ctx.fillStyle = "#fff";
     ctx.font = "600 40px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(text, 120, 50);
+    ctx.fillText(text, 120, 50, 211);
     const map = new T.CanvasTexture(c);
     map.colorSpace = T.SRGBColorSpace;
     const mat = new T.SpriteMaterial({ map, depthTest: false, depthWrite: false });
@@ -143,6 +145,13 @@ export function createFire({ T, scene, group, box, oval, cyl, rod, batch, walk, 
   const ring = new T.Mesh(new T.RingGeometry(0.86, 1, 48), alarm);
   ring.rotation.x = -Math.PI / 2;
   plume.add(ring);
+  // 地面固定的红色圆周是火源禁行区；寻路另加步行者半径。
+  const hazard = new T.Mesh(
+    new T.RingGeometry(0.946, 1, 64),
+    basic(0xff522f, { transparent: true, opacity: 0.88, depthWrite: false }),
+  );
+  hazard.rotation.x = -Math.PI / 2;
+  plume.add(hazard);
 
   // 共享两组实例缓冲，烟团由小到大向上漂移，灶台烟道避开抽油烟机。
   function instances(geometry, material, count, parent) {
@@ -178,11 +187,18 @@ export function createFire({ T, scene, group, box, oval, cyl, rod, batch, walk, 
   root.traverse((obj) => { obj.castShadow = false; });
 
   let panel, source = 0, origin = 0, startTime, phase = 0, result;
+  let candidates = [];
+  function selectExit(index) {
+    result = candidates[index];
+    if (result) drawGuide(result);
+  }
   function display() {
     const active = phase >= 2;
     const fire = sources[source];
     plume.visible = phase > 0;
     plume.position.set(...fire.at);
+    hazard.scale.setScalar(fire.radius);
+    hazard.position.y = 0.088 - plume.position.y;
     shutter.visible = active;
     route.visible = active && !!result;
     lamps.color.set(active ? 0xfff799 : 0xb5bfb5);
@@ -192,60 +208,79 @@ export function createFire({ T, scene, group, box, oval, cyl, rod, batch, walk, 
       const on = route.visible && result.exit === exits[i][0];
       s.color.set(on ? 0x18f67e : 0x205f48);
       ends[i].visible = on;
-      starts[i].visible = i === origin;
-      locations[i].visible = phase > 0 && i === source;
+      const button = panel.querySelectorAll("[data-exit]")[i];
+      const candidate = candidates[i];
+      button.disabled = !candidate;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", String(on));
+      button.textContent = exits[i][0] + " " +
+        (!active ? "待测" : candidate ? candidate.length.toFixed(1) + " m" : "受阻");
     });
+    starts.forEach((sprite, i) => { sprite.visible = i === origin; });
+    locations.forEach((sprite, i) => { sprite.visible = phase > 0 && i === source; });
     panel.querySelectorAll("[data-pick]").forEach((b, i) => {
-      b.classList.toggle("on", i < 2 ? i === source : i - 2 === origin);
-      b.setAttribute("aria-pressed", String(b.classList.contains("on")));
+      const on = i < sources.length ? i === source : i - sources.length === origin;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
     });
-    panel.querySelector("b").textContent = ["值守中", "烟雾上升", "烟感报警", "卷帘已关闭"][phase];
-    panel.querySelector("b").style.color = phase ? "#b43b23" : "";
+    const status = panel.querySelector("b");
+    status.textContent = ["值守中", "烟雾上升", "烟感报警", "卷帘已关闭"][phase];
+    status.style.color = phase ? "#b43b23" : "";
     panel.querySelector("p").textContent = active
       ? (result ? origins[origin][0] + " → " + result.exit + " · " + result.length.toFixed(1) + " m。"
-        + (result.exit === "露台门" ? "玄关受阻，改道露台。" : "避开厨房及卷帘。") + "应急灯已亮。"
+        + (candidates[0] && candidates[1]
+          ? "两门可达，点击距离可比较路线。"
+          : "仅" + result.exit + "可达，应急灯已亮。")
         : "两条路线均受阻，未生成引导线。")
-      : phase ? fire.name + "烟感采样中…" : "选择起火位置和疏散起点，观察防火卷帘与出口灯联动。";
+      : phase ? fire.name + "烟感采样中…" : "选择火源与出发房间，观察烟感、卷帘和应急灯联动。";
     panel.querySelector(".primary").textContent = phase ? "结束演练并复位" : "模拟起火";
     refresh();
   }
   function reroute() {
-    result = escapeRoute(walk, sources[source], origins[origin][1]);
-    if (result) drawGuide(result);
+    candidates = escapeRoutes(walk, sources[source], origins[origin][1]);
+    // 入户门为默认出口，受阻时切换至露台门，允许手动对照。
+    selectExit(candidates.findIndex(Boolean));
+  }
+  function reset(nextPhase) {
+    phase = nextPhase;
+    candidates = [];
+    result = null;
+    startTime = undefined;
+    display();
   }
   function mount(container) {
     panel = container;
     const options = (title, names) =>
       '<small>' + title + '</small><div class="row">' +
-      names.map(n => '<button data-pick>' + n + '</button>').join("") + '</div>';
+      names.map(n => '<button style="padding-inline:3px" data-pick>' + n + '</button>').join("") + '</div>';
     panel.innerHTML = options("起火位置", sources.map(s => s.name)) +
       options("疏散起点", origins.map(o => o[0])) +
-      '<div aria-live="polite"><b></b><p></p></div>' +
-      '<small>仅模拟至门内侧，不作消防指引。</small><button class="primary"></button>';
-    panel.querySelectorAll("[data-pick]").forEach((button, i) => {
+      '<div aria-live="polite"><b></b><p style="min-height:3.6em"></p></div>' +
+      '<div class="row">' +
+      exits.map(() => '<button data-exit></button>').join("") + '</div>' +
+      '<small>避开卷帘及火源周围 1.1 m，步行半径 20 cm。仅模拟至门内侧，不作消防指引。</small>' +
+      '<button class="primary"></button>';
+    panel.querySelectorAll("[data-exit]").forEach((button, i) => {
       button.onclick = () => {
-        if (i < 2) {
-          if (source === i) return;
-          source = i;
-          // 更换火源重新触发探测，切换起点只需重算路径。
-          if (phase) {
-            phase = 1;
-            startTime = undefined;
-            result = null;
-          }
-        } else {
-          origin = i - 2;
-          if (phase >= 2) reroute();
-        }
+        selectExit(i);
         display();
       };
     });
-    panel.querySelector(".primary").onclick = () => {
-      phase = phase ? 0 : 1;
-      result = null;
-      startTime = undefined;
-      display();
-    };
+    panel.querySelectorAll("[data-pick]").forEach((button, i) => {
+      button.onclick = () => {
+        if (i < sources.length) {
+          if (source === i) return;
+          source = i;
+          // 更换火源重新触发探测，切换起点只需重算路径。
+          reset(phase ? 1 : 0);
+          return;
+        }
+        origin = i - sources.length;
+        if (phase >= 2) reroute();
+        display();
+      };
+    });
+    panel.querySelector(".primary").onclick = () => reset(phase ? 0 : 1);
     display();
   }
   function tick(t) {
