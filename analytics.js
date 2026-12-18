@@ -1,5 +1,5 @@
 // 分区顺序与 main.js 的 zoneData 一致。下方参数是教学模拟值，并非实测数据。
-const names = ["客厅", "餐厅", "厨房", "卫浴", "主卧", "次卧", "书房"];
+const names = ["客厅", "餐厅", "厨房", "卫浴", "主卧", "次卧", "书房", "长辈房", "家庭厅"];
 export const PV_PEAK = 21 * 0.4; // kW
 const metrics = [
   ["温度", "°C", 18, 30],
@@ -24,6 +24,8 @@ function usage(hour) {
     0.08 + 0.89 * peak(5, 1.9) + 0.47 * peak(14, 1) + 0.83 * peak(23, 1.8),
     0.07 + 0.78 * peak(5.5, 1.9) + 0.24 * peak(15, 1.3) + 0.87 * peak(22, 1.5),
     0.06 + 0.77 * peak(10, 1.4) + 0.68 * peak(15.5, 1.5) + 0.35 * peak(20, 1.1),
+    0.12 + 0.84 * peak(6,1.5) + 0.72 * peak(13,1) + 0.85 * peak(21.5,1.5),
+    0.09 + 0.67 * peak(9,1.4) + 0.71 * peak(16,1.4) + 0.42 * peak(20,1.4),
   ].map((v) => clamp(v, 0, 1));
 }
 
@@ -55,7 +57,7 @@ export function comfort(metric, hour, temp, vent) {
   const values = names.map((_, i) => {
     const localTemp =
       temp +
-      [1, 0.2, 2.5, -1, -0.3, -0.1, 0.6][i] +
+      [1, 0.2, 2.5, -1, -0.3, -0.1, 0.6, 0.1, 0.5][i] +
       1.7 * daylight -
       (vent ? 1.2 : 0);
     // 简化模型：卫浴和烹饪增加水汽，厨房颗粒物随备餐活动上升，新风稀释污染。
@@ -64,7 +66,7 @@ export function comfort(metric, hour, temp, vent) {
         return localTemp;
       case 1:
         return clamp(
-          [51, 52, 57, 64, 54, 53, 49][i] +
+          [51, 52, 57, 64, 54, 53, 49, 52, 50][i] +
             traffic[i] * (i === 3 ? 16 : 7) -
             0.95 * (localTemp - 24) -
             (vent ? 6 : 0),
@@ -74,8 +76,8 @@ export function comfort(metric, hour, temp, vent) {
       case 2:
         return (
           (9 +
-            [7, 12, 58, 4, 3, 4, 6][i] * traffic[i] +
-            [12, 16, 14, 3, 2, 3, 4][i] * traffic[2]) *
+            [7, 12, 58, 4, 3, 4, 6, 4, 9][i] * traffic[i] +
+            [12, 16, 14, 3, 2, 3, 4, 2, 5][i] * traffic[2]) *
           (vent ? 0.48 : 1)
         );
       case 3:
@@ -88,7 +90,7 @@ export function comfort(metric, hour, temp, vent) {
   const summary =
     (metric === 3
       ? "最活跃 · " + names[highest] + " " + labels[highest]
-      : "七区均值 " + fmt(values.reduce((a, b) => a + b, 0) / values.length)) +
+      : "九区均值 " + fmt(values.reduce((a, b) => a + b, 0) / values.length)) +
     "　新风 " +
     (vent ? "120" : "0") +
     " m³/h";

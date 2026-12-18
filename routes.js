@@ -1,7 +1,7 @@
 // 所有路线均由现场家具生成的占用图求出，SVG 只负责屏幕投影。
 export function createRoutes(T, cam, walk) {
   const list = [
-    ["备餐上桌", [-4.6, -1.55], [-3, 0.82], "餐厨同侧，端菜不用绕过沙发。"],
+    ["备餐上桌", [-4.6, -1.55], [-3.65, 0.58], "餐厨同侧，端菜不用绕过沙发。"],
     [
       "入户就寝",
       [0, 3.65],
@@ -9,12 +9,24 @@ export function createRoutes(T, cam, walk) {
       "从玄关沿沙发北侧进入主卧，绕开观影区。",
     ],
     ["进入次卧", [0, 3.65], [-7, -1.6], "穿过书房进入次卧，适合留宿的亲友。"],
-    ["前往露台", [0, 3.65], [3.38, 3.76], "查看从玄关走到露台推拉门的路径。"],
+    ["前往露台", [0, 3.65], [3.38, 3.7], "查看从玄关走到露台推拉门的路径。"],
     [
       "夜间如厕",
       [2.76, -1.52],
       [-0.45, -1.5],
       "比较床边到卫生间的夜间通行距离。",
+    ],
+    [
+      "南翼探访",
+      [0, 3.65],
+      [-8.45, 5.45],
+      "从玄关经餐厅、家庭厅抵达长辈床侧。",
+    ],
+    [
+      "家庭团聚",
+      [2.72, 0.58],
+      [-3.2, 6.1],
+      "客厅与家庭厅之间留出不穿卧室的公共动线。",
     ],
   ];
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -26,12 +38,14 @@ export function createRoutes(T, cam, walk) {
     old = "";
   function hide() {
     svg.style.display = "none";
+    svg.replaceChildren();
+    old = "";
     current = -1;
   }
   function select(index) {
     current = index;
-    const [name, from, to, tip] = list[index];
-    const path = walk.route(from, to);
+    const [, from, to, tip] = list[index];
+    const path = walk.route(from, to, { strict: true });
     let length = 0;
     pts = path.map(([x, z], i) => {
       if (i) length += Math.hypot(x - path[i - 1][0], z - path[i - 1][1]);
@@ -44,18 +58,13 @@ export function createRoutes(T, cam, walk) {
     document
       .querySelectorAll("#choices button")
       .forEach((b, i) => b.classList.toggle("on", i === index));
-    svg.style.display = "block";
+    svg.style.display = pts.length ? "block" : "none";
+    svg.replaceChildren();
     old = "";
     draw();
   }
   function draw() {
-    if (current < 0 || !pts.length) {
-      if (old) {
-        svg.innerHTML = "";
-        old = "";
-      }
-      return;
-    }
+    if (current < 0 || !pts.length) return;
     const path = pts.map((pt) => {
         let q = pt.clone().project(cam);
         return [((1 + q.x) * innerWidth) / 2, ((1 - q.y) * innerHeight) / 2]

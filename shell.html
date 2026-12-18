@@ -534,13 +534,63 @@
         padding: 8px;
       }
     }
+  /* 模型保留中央画幅，操作与数据分置两侧 */
+    :root {--ink:#173f37; --jade:#126551;}
+    body {background:radial-gradient(ellipse at 47% 42%, #fbfaf1, #dbe8e1 89%);font-variant-numeric:tabular-nums}
+    header,nav,aside,footer,#status,#tip {z-index:2}
+    header .identity {gap:13px}
+    .identity strong {font-size:25px;letter-spacing:4px}
+    .identity .sub {display:flex;flex-direction:column;gap:2px;font-size:14px;font-weight:600;letter-spacing:1.2px}
+    .identity small{font-size:11px;letter-spacing:1px;color:inherit;opacity:.76;font-weight:400}
+    .closeup .identity,.walking .identity{color:var(--ink);background:#fffffff2;border-radius:15px;padding-right:15px}
+    button:focus-visible, input:focus-visible {outline:3px solid #d59835;outline-offset:1px}
+    button:disabled {cursor:default;opacity:.74}
+    button.on, .primary, #logo {background:var(--jade)}
+    .glass,aside,nav,footer {box-shadow:0 5px 24px #16382e12,0 2px 5px #16382e06;background:#ffffffef}
+    aside{width:298px;overscroll-behavior:contain}
+    aside h2{letter-spacing:1px}
+    .topics{display:flex;gap:3px;background:#eaf1ee;border-radius:12px;padding:4px;margin:14px 0 16px}
+    .topics button {padding:8px 6px;background:transparent;font-size:13px;font-weight:600}
+    .topics button.on{background:white;box-shadow:0 2px 5px #16382e1a;border-radius:9px;color:#0a644e}
+    aside .row{gap:6px}
+    aside .row button{font-size:13px;padding:9px 7px}
+    aside .row #close {padding:4px}
+    #switches {grid-template-columns:repeat(3,1fr)}
+    #switches button{padding:8px 3px}
+    #tags span{font-weight:500;background:#133932e6;box-shadow:0 3px 10px #19362924;font-size:12px;padding:5px 11px}
+    #tags span:before{width:6px;height:6px}
+    #tags span.plan {padding:7px 13px}
+    #tags span em{margin-top:3px}
+    #tags span.risk{background:#b3381f}
+    #tags span.risk:before{background:#ffcec1}
+    #tags span:hover{background:#186c57}
+    body:has(#metrics) #tags span{border-radius:8px;padding:5px 8px}
+    body:has(#metrics) #tags span:before {display:none}
+    @media(min-width:1101px) {nav{padding:8px;gap:5px} nav button{padding:11px 17px}}
+    @media(max-width:1100px){.identity .sub {display:none}}
+    @media(max-width:760px){
+      aside{width:94%;right:3%;max-height:31vh}
+      #tags span, body:has(#metrics) #tags span,#tags span.plan{font-size:9px;padding:3px 5px}
+      .topics{margin:7px 0 10px}
+      .identity strong{font-size:17px}
+      header .identity{gap:6px}
+      .walking .identity{padding-right:6px}
+      nav button{padding:6px clamp(6px,2.6vw,13px)}
+      #logo{height:36px;width:36px;border-radius:12px}
+      #logo svg{width:24px;height:24px}
+    }
+    @media(max-height:570px) and (min-width:761px){
+      nav button{padding:4px 10px;gap:2px;font-size:11px}
+      nav svg{width:17px;height:17px}
+      nav{gap:1px}
+    }
   </style>
   <body>
     <div id="tags"></div>
     <header>
-      <div class="row">
+      <div class="row identity">
         <div id="logo"></div>
-        <strong>栖光</strong><span class="sub">好房子三维可视化系统</span>
+        <strong>栖光</strong><span class="sub">好房子三维可视化系统<small>庭院住宅　·　约 168 m²　/　9 个分区</small></span>
       </div>
       <div class="row">
         <label class="row glass clock"
@@ -556,10 +606,10 @@
         ><button class="glass square" title="切换全屏" id="full"></button>
       </div>
     </header>
-    <nav></nav>
+    <nav aria-label="功能分区"></nav>
     <aside></aside>
-    <footer></footer>
-    <div id="status">系统在线　/　模拟数据</div>
+    <footer aria-label="相机与标注"></footer>
+    <div id="status">画质模式　/　模拟数据</div>
     <div id="tip">拖动旋转　·　滚轮缩放　·　点击查看</div>
     <script>
       /*APP*/

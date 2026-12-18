@@ -35,7 +35,7 @@ document.body.prepend(r.domElement);
 const orbit = new OrbitControls(cam, r.domElement);
 orbit.maxPolarAngle = pi * 0.495;
 orbit.minDistance = 1;
-orbit.maxDistance = 44;
+orbit.maxDistance = 60;
 orbit.enableDamping = true;
 let eco = false;
 r.shadowMap.enabled = true;
@@ -47,8 +47,8 @@ sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
   left: -15,
   right: 15,
-  top: 12,
-  bottom: -12,
+  top: 15,
+  bottom: -15,
   near: 0.1,
   far: 60,
 });
@@ -165,8 +165,16 @@ function plant(x, y, z, s) {
   }
 }
 // 场地、步道、植被
-box(-2, -0.62, 0, 20.6, 0.6, 12.6, 0xf4efde, 0.23);
-box(-2, -0.34, 0, 20.52, 0.18, 12.52, 0x95b571, 0.09);
+// 南庭预留可拆卸草坪，剖开后能看到蓄水池和管线。
+const hatch = group("庭院 · 水池盖板");
+for (const [x0,x1,z0,z1,p] of [
+  [-12.3,8.3,-6.3,7.2,obj], [-12.3,1.6,7.2,11.3,obj],
+  [5.6,8.3,7.2,11.3,obj], [1.6,5.6,7.2,11.3,hatch],
+]) {
+  const x=(x0+x1)/2, z=(z0+z1)/2;
+  box(x,-0.675,z,x1-x0,0.49,z1-z0,0xf4efde,0,p);
+  box(x,-0.34,z,x1-x0,0.18,z1-z0,0x99b876,0,p);
+}
 box(-2, -0.16, 0, 16.4, 0.32, 8.4, 0xd1c7af, 0.04);
 // 平缓入户坡道与防滑纹，室外地坪 -0.25 m
 {
@@ -256,7 +264,9 @@ function tree(x, z, s) {
   }
 }
 for (let a of [
-  [-11, 3, 1.1],
+  [-11.18, 2.1, 0.94],
+  [-11.24, 7.5, 1.08],
+  [7.03, 9.7, 1.21],
   [-11.33, -3.6, 1.22],
   [-5, -5.44, 1.05],
   [7.13, -5.13, 1.27],
@@ -266,9 +276,9 @@ for (let a of [
   tree(...a);
 for (let i = 0; i < 110; i++) {
   let x = rand() * 19 - 11.5,
-    z = i < 45 ? -5.35 : i < 73 ? 5.39 : rand() * 10 - 5;
+    z = i < 45 ? -5.35 : i < 73 ? 9.95 : rand() * 15 - 5;
   if (i >= 73) x = -11.56;
-  if (z > 4 && x > -1.6 && x < 6.5) continue;
+  if (z > 4 && x > -2.4) continue;
   let s = 0.17 + 0.34 * rand(),
     centerZ = z + rand() * 0.47;
   mesh(
@@ -295,17 +305,48 @@ for (let i = 0; i < 110; i++) {
 }
 // 低矮庭院边界及花坛
 for (const [x, z, w, d] of [
-  [-6.638, 6.089, 9.995, 0.097],
+  [-6.84, 11.089, 10.51, 0.097],
   [-2, -6.054, 19.93, 0.094],
-  [-12.07, 0, 0.095, 11.95],
-  [8.07, 0, 0.095, 11.95],
+  [-12.07, 2.52, 0.095, 17.01],
+  [8.07, 2.52, 0.095, 17.01],
 ]) {
   box(x, -0.151, z, w, 0.198, d, 0xad9977);
   box(x, -0.036, z, w + 0.026, 0.04, d + 0.026, 0xeee3ca);
 }
-for (let i = 0; i < 13; i++) {
-  const x = -9.88 + i * 0.628;
-  box(x, -0.211, 4.579, 0.586, 0.08, 0.51, 0xede6d6, 0.03);
+// 前庭无台阶步道、草缝铺装与沿花池的木坐凳。
+for (let i = 0; i < 7; i++) {
+  for (const side of [-1,1])
+    box(side*0.525,-0.28,6.6+i*0.72,1.025,0.068,0.68,0xe5dfcb,0.015);
+  box(6.98,-0.222,4.76+i*0.62,0.94,0.065,0.53,0xede6d6,0.026);
+}
+for(let i=0;i<6;i++) box(-9.32+i*1.24,-0.16,9.54,1.22,0.19,0.105,0xc39870);
+for(let i=0;i<28;i++) {
+  let x=-9.91+i*0.27;
+  for(let j=0;j<2;j++){
+    const z=9.93+0.45*j+rand()*0.16;
+    const s=0.23+0.16*rand();
+    mesh(new T.DodecahedronGeometry(s,0),[0x5f9251,0x8aa94c,0x528260][i%3],x,-0.1,z);
+    if (i%2===j) for(let k=0;k<4;k++)
+      mesh(new T.IcosahedronGeometry(0.065,0),[0xf3ad48,0xfff2c4,0xdf8260][i%3],
+        x+0.12*Math.sin(k*1.7),s*0.8-0.09,z+0.13*Math.cos(k*1.7));
+  }
+}
+for(let x of [2.1,5.18]) {
+  for(let d of [-0.19,0.19])box(x,0,6.58+d,0.11,0.50,0.085,dark,0,obj);
+}
+for(let i=0;i<5;i++)box(3.64,0.245,6.34+i*0.12,3.38,0.07,0.112,oak,0.015,obj);
+// 前庭检修区上方的碎石浅铺与嵌草汀步随草坪整块揭开。
+for(let i=0;i<7;i++){
+  const p=i/6, x=1.63+4.52*p,z=8.61+0.56*Math.sin(p*Math.PI);
+  const stone=cyl(x,-0.236,z,0.357,0.043,i%2 ? 0xe9e1c8 : 0xe0d7b9,0.36,hatch);
+  stone.scale.z=0.79;
+}
+for (let i=0;i<18;i++){
+  const x=1.93+0.20*i,z=10.62+0.135*Math.cos(i*0.51);
+  const s=0.19+rand()*0.16;
+  mesh(new T.DodecahedronGeometry(s,0),[0x477954,0x86a845,0x6c9951][i%3],x,-0.105,z,hatch);
+  if(i%2===0) for (let j=0;j<3;j++)
+     mesh(new T.IcosahedronGeometry(0.064,0),[0xffc563,0xfff3e0,0xe78258][j],x+0.10*Math.sin(j*2.1),s*0.81-0.088,z+0.10*Math.cos(j*2.1),hatch);
 }
 // 程序木地板和瓷砖
 part("橡木地板");
@@ -452,13 +493,18 @@ for (let [x, w, side] of [
 }
 // 落地推拉门置于客厅与南露台之间。门槛与木地板齐平。
 for (let [x, w] of [
-  [-3.34, 5.32],
+  [-4.79, 2.42],
+  [-1.45, 1.54],
   [1.695, 2.03],
   [4.985, 2.03],
 ]) {
   windowWall(x, 4, w, front);
   box(x, 0.159, 4, w, 0.292, 0.16, white);
 }
+// 餐厅通往南翼，木饰面门套内侧净宽 1.36 m。
+for (const x of [-3.61,-2.19]) box(x,1.18,4,0.06,2.36,0.19,oak,0,front);
+box(-2.9,2.62,4,1.36,0.51,0.16,white,0,front);
+box(-2.9,2.35,4,1.36,0.06,0.19,oak,0,front);
 for (const x of [2.723, 3.957])
   box(x, 1.27, 4, 0.04, 2.49, 0.14, dark, 0, front);
 box(3.34, 2.692, 4, 1.26, 0.365, 0.16, white, 0, front);
@@ -939,7 +985,7 @@ for (const roomPart of scene.children) {
   if (/^(客厅|餐厅) · /.test(roomPart.name)) roomPart.scale.x = -1;
   if (roomPart.name === "客厅 · 茶几") roomPart.position.z = -0.268;
   if (roomPart.name === "餐厅 · 四人餐桌" || roomPart.name === "餐厅 · 花器")
-    roomPart.position.z = 0.122;
+    roomPart.position.set(-0.70,0,-0.02);
 }
 
 // 西翼：次卧和双面采光书房
@@ -1003,7 +1049,7 @@ for (const roomPart of scene.children) {
   }
   for (let z of [-4, 4]) {
     facade(-9.65, z, 0.86);
-    facade(-7.99, z, 2.46, false, true);
+    facade(-7.99, z, 2.46, false, z === -4);
     facade(-6.38, z, 0.76);
   }
   facade(-10, -1.39, 5.06, true);
@@ -1179,6 +1225,9 @@ for (const roomPart of scene.children) {
     ).rotation.set(-0.2, 0, 0.15);
 }
 
+import { buildWing } from "./wing.js";
+buildWing({T,box,oval,cyl,rod,part,plant,wall,windowWall,front,roof,white,dark,oak,brass,glass,green});
+
 // HUMAN
 import { resident } from "./human.js";
 const person = resident(T);
@@ -1213,6 +1262,8 @@ const zoneData = [
   ["主卧", 3.5, -2, 5, 4, -0.3],
   ["次卧", -8, -2, 4, 4, -0.1],
   ["书房", -8, 2, 4, 4, 0.6],
+  ["长辈房",-8,6.5,4,5,0.1],
+  ["家庭厅",-4,6.5,4,5,0.5],
 ];
 const heat = group("温度"),
   air = group("新风"),
@@ -1297,10 +1348,15 @@ let contact = new T.MeshBasicMaterial({
   opacity: 0.62,
 });
 for (let [x, z, w, d, y] of [
+  [-8.7,6.71,3,2.3,0.045], [-4.092,7.181,1.53,1.86,0.054],
+  [-5.375,7.34,1.8,3.2,0.054], [-3.7,1.98,3.36,2.74,0.029],
+  [-8.8,-2.49,2.5,3.21,0.029], [4.66,-1.975,3.4,2.96,0.059],
+  [-8.59,2.5,1.33,1.15,0.029], [3.62,6.58,4.6,1.7,-0.245],
+  [7.03, 9.7, 3.6, 3.6, -0.246], [-11.24, 7.5,3.2,3.2,-0.246],
   [0.62, 2.38, 0.95, 0.68, 0.029],
   [2, 2.38, 1.9, 3, 0.07],
   [3.7, 1.402, 1.8, 1.65, 0.071],
-  [-2, 0, 30, 19, -0.94],
+  [-2, 2.55, 33, 28, -0.94],
   [-11, 3, 3, 3, -0.246],
   [7.27, 4.8, 3, 3, -0.245],
 ]) {
@@ -1329,7 +1385,7 @@ const woodMap = new T.CanvasTexture(grain);
 woodMap.colorSpace = T.SRGBColorSpace;
 woodMap.wrapS = woodMap.wrapT = T.RepeatWrapping;
 woodMap.anisotropy = 4;
-for (const floor of ["橡木地板", "西翼 · 橡木地板"].map(
+for (const floor of ["橡木地板", "西翼 · 橡木地板", "南翼 · 橡木地板"].map(
   (n) => scene.getObjectByName(n).children[0],
 )) {
   floor.material = solid.clone();
@@ -1413,10 +1469,10 @@ const routes = createRoutes(T, cam, walk);
 let metric = 0,
   manual = {};
 const presets = [
-  [16, 14, 12, 6, 9, 6, 8],
-  [0, 0, 0, 0, 0, 0, 0],
-  [3, 1, 0, 0, 0, 0, 0],
-  [0, 0, 0, 2, 2, 1, 0],
+  [16, 14, 12, 6, 9, 6, 8, 9, 14],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [3, 1, 0, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 2, 2, 1, 0, 2, 1],
 ];
 let mode = 0,
   view = 0,
@@ -1428,27 +1484,53 @@ let mode = 0,
   pv = true,
   smart = 0,
   load = 2.4,
-  focus,
+  lab = null,
+  extended = false,
   move,
   active = null;
 const views = [
   [
-    [-9.1, 20.6, 24.7],
-    [-2, 0, 0],
+    [4.8, 22.4, 33.3],
+    [-2, 0.16, 3.46],
   ],
   [
-    [-2, 28, 0.001],
-    [-2, 0, 0],
+    [-2, 37.5, 2.501],
+    [-2, 0.32, 2.5],
   ],
   [
     [0.79, 1.55, 3.67],
     [-2.15, 1.04, 0.8],
   ],
   [
-    [10, 13, 25],
-    [-2, 0.65, 0],
+    [11, 17, 34],
+    [-2, 0.72, 2.5],
   ],
 ];
+import { createFire } from "./fire.js";
+import { createWater } from "./water.js";
+import { createTwin } from "./twin.js";
+import { createAccess } from "./access.js";
+
+const topics = [
+  null, ["安全", "一键呼救", "火灾疏散", createFire],
+  ["舒适", "室内环境", "轮椅通行", createAccess],
+  ["绿色", "光伏供电", "雨水回用", createWater],
+  ["智慧", "场景联动", "设备运维", createTwin],
+];
+function focusAt(pos, target) {
+  move = {
+    start:performance.now(), from:cam.position.clone(), to:V(...pos),
+    old:orbit.target.clone(),target:V(...target)
+  };
+}
+function overview() {
+  if (mode===4) focusAt([15.5,4.4,2.4],[6.32,1.05,0]);
+  else if (mode===3) focusAt([6.2,8.8,31.5],[-1.6,0.86,7.8]);
+}
+function refresh() {
+  dirty=true;
+  r.shadowMap.needsUpdate=true;
+}
 function framing() {
   let a = innerWidth / innerHeight,
     small = innerWidth <= 760,
@@ -1457,8 +1539,8 @@ function framing() {
   const free = small ? innerWidth * 0.93 : innerWidth - (open ? 438 : 196);
   const factor = Math.max(
     1,
-    (innerHeight * (view === 1 ? 1.38 : 1.31)) / Math.max(free, 270),
-    small && open ? 1.86 : 1,
+    (innerHeight * (view === 1 ? 1.03 : 1.12)) / Math.max(free, 270),
+    small && open ? 2.08 : 1,
   );
   cam.fov =
     view === 2
@@ -1468,7 +1550,7 @@ function framing() {
     innerWidth,
     innerHeight,
     open && !small ? Math.min(128, innerWidth * 0.115) : 0,
-    open && small ? innerHeight * 0.105 : 0,
+    small ? innerHeight * (open ? 0.13 : -0.024) : 0,
     innerWidth,
     innerHeight,
   );
@@ -1501,14 +1583,16 @@ window.onresize = resize;
 resize();
 function go(i, instant = false) {
   if (view === 2) walk.exit();
+  document.body.classList.toggle("closeup",extended && mode===4);
   view = i;
-  if (mode === 5 && (i === 3 || i === 2)) {
+  if ((mode === 5 && (i === 3 || i === 2)) ||
+    (extended && (i === 2 || (mode <= 2 ? i === 3 : i !== 3)))) {
     switchMode(0);
     go(i);
     return;
   }
 
-  power.visible = mode === 3 && pv && hour > 6 && hour < 18 && i === 3;
+  power.visible = !extended && mode === 3 && pv && hour > 6 && hour < 18 && i === 3;
   roof.visible = front.visible = i === 3 || i === 2;
   r.shadowMap.needsUpdate = true;
   const [pos, target] = views[i].map((a) => V(...a));
@@ -1527,6 +1611,9 @@ function go(i, instant = false) {
       old: orbit.target.clone(),
       target,
     };
+  if (extended && i===3) overview();
+  if (extended && mode===1 && i===1) focusAt([-2,26,0.101],[-2,0,0.10]);
+  if (extended && mode===2 && i===1) focusAt([-2,32,2.501],[-2,0,2.50]);
   framing();
   document
     .querySelectorAll("footer button")
@@ -1594,7 +1681,7 @@ function setTime(h) {
   const a = ((hour - 6) * pi) / 12,
     k = Math.max(0, Math.sin(a));
   atmosphere.uniforms.day.value = Math.sqrt(k);
-  led.color.set(mode === 4 && smart === 1 ? 0x717572 : 0x39efa0);
+  led.color.set(!extended && mode === 4 && smart === 1 ? 0x717572 : 0x39efa0);
   sun.position.set(-17 * Math.cos(a), 2 + 18 * k, 8);
   sun.intensity = 2.05 * k;
   sky.intensity = 0.42 + 1.55 * Math.sqrt(k);
@@ -1607,9 +1694,13 @@ function setTime(h) {
     $("header").style.color =
       k > 0.1 ? "" : "white";
   $(".clock").style.color = "#203d39";
-  tv.emissive.set(mode === 4 && smart === 2 ? 0x508bde : 0);
+  tv.emissive.set(!extended && mode === 4 && smart === 2 ? 0x508bde : 0);
   lights.forEach(
-    (l, i) => (l.intensity = mode === 4 ? (manual[i] ?? presets[smart][i]) : 0),
+    (l, i) => {
+      l.visible = mode===4 && !extended;
+      l.intensity = l.visible ? (manual[i] ?? presets[smart][i]) : 0;
+      l.color.set([0xffda9d,0xffda9d,0xffaa63,0xff9942][smart]);
+    },
   );
   r.shadowMap.needsUpdate = true;
   update();
@@ -1623,15 +1714,33 @@ const row = (s) => '<div class="row">' + s + "</div>",
   btn = (s, id, cls = "") =>
     '<button class="' + cls + '" id="' + id + '">' + s + "</button>";
 function show(title, body) {
+  const topic = topics[mode];
+  if (topic) {
+    title = ["居住安全","健康舒适","绿色低碳","智慧便捷"][mode-1];
+    body = '<div class="topics">' + topic.slice(1,3).map((label,i)=>
+      btn(label,"topic"+i, i===Number(extended)?"on":"")).join("")+'</div>'+body;
+  }
   panel.innerHTML =
     row("<h2>" + title + "</h2>" + btn(icon("X"), "close")) +
     body +
     '<div id="info"></div>';
+  if (topic) for(let i=0;i<2;i++) {
+    const b=$("#topic"+i);
+    b.setAttribute("aria-pressed",String(extended===!!i));
+    b.onclick=()=>{if(extended!==!!i) switchMode(mode,!!i)};
+  }
+  $("#close").setAttribute("aria-label","关闭面板");
   $("#close").onclick = () => switchMode(0);
   createIcons({ icons });
   framing();
 }
-function switchMode(i) {
+function switchMode(i,extra=false) {
+  if(lab){
+    actors.splice(actors.indexOf(lab.root),1);
+    lab.dispose();
+    lab=null;
+  }
+  extended=extra;
   routes.hide();
   manual = {};
   highlight(null);
@@ -1642,6 +1751,16 @@ function switchMode(i) {
   document
     .querySelectorAll("nav button")
     .forEach((b, j) => b.classList.toggle("on", i === j));
+  if(extended){
+    show("",'<section id="experiment"></section>');
+    go(mode<=2 ? 1 : 3);
+    setTime(10);
+    lab=topics[i][3]({T,scene,group,box,oval,cyl,rod,batch,walk,refresh,focusAt,overview});
+    actors.push(lab.root);
+    lab.mount($("#experiment"));
+    refresh();
+    return;
+  }
   if (i === 1) {
     show(
       "安全 · 一键呼救",
@@ -1709,7 +1828,7 @@ function switchMode(i) {
   if (i === 5) {
     show(
       "户型 · 生活动线",
-      '<p>两室两厅一书房　搭配独立厨卫<br>主体 16 × 8 m　约 128 m²</p><div id="choices"></div>预计步行距离<br><b id="routeLength"></b><p id="routeTip"></p><small>按 4 cm 网格绕开家具，模拟通行半径 20 cm。距离为平面估算。</small>',
+      '<p>三卧室 · 双起居空间 · 独立书房<br>主楼 128 m² ＋ 南翼 40 m²</p><div id="choices"></div>预计步行距离<br><b id="routeLength"></b><p id="routeTip"></p><small>按 4 cm 网格绕开家具，模拟通行半径 20 cm。距离为平面估算。</small>',
     );
     routes.mount();
   }
@@ -1724,13 +1843,14 @@ function update() {
   person.userData.signal(!!alarm);
   beacon.visible = !!alarm && view !== 3;
   alarmMat.color.set(alarm ? 0xff3015 : 0x19c994);
-  heat.visible = mode === 2;
+  heat.visible = !extended && mode === 2;
   air.visible = heat.visible && vent;
   let gen =
     pv && hour < 18
       ? PV_PEAK * Math.max(0, Math.sin(((hour - 6) * pi) / 12))
       : 0;
-  power.visible = mode === 3 && gen > 0.001 && view === 3;
+  power.visible = !extended && mode === 3 && gen > 0.001 && view === 3;
+  if(extended) return tags();
   const result = $("#result"),
     note = $("#note");
   if (mode === 1) {
@@ -1808,7 +1928,7 @@ function update() {
     note.innerHTML =
       "照明开启　" +
       lights.filter((l) => l.intensity).length +
-      " / 7 区<br>空调设定　" +
+      " / 9 区<br>空调设定　" +
       ["24 °C", "关闭", "25 °C", "26 °C"][smart] +
       "<br>影音设备　" +
       (smart === 2 ? "播放中" : "待机");
@@ -1834,7 +1954,12 @@ function tags() {
       [["呼救按钮", "紧急求助", "已接警"][alarm], 2.28, 1.51, 2.38],
       ["林女士", 0.35, 2.37, 2.38],
     ];
-  if (view === 2 || !labels) data = [];
+  if(extended) data = mode===3 ?
+    [["南翼集水沟",-1.63,3.22,6.4],["过滤器",-1.56,1.16,8.93],["蓄水池",3.45,-0.24,10.72],["喷灌",-5.5,0.45,10.14]] : [];
+  if (view === 2 || !labels || mode===5) data = [];
+  const tagsButton = $("footer").lastChild;
+  tagsButton.disabled = mode===5 || (extended && mode!==3) || view===2;
+  tagsButton.classList.toggle("on", labels && !tagsButton.disabled);
   $("#tags").innerHTML = "";
   rooms = data.map(([n, x, y, z]) => {
     let el = document.createElement("span");
@@ -1881,6 +2006,13 @@ r.domElement.addEventListener("pointerup", (e) => {
     ),
     cam,
   );
+  if (lab) {
+    if(lab.pick) lab.pick(ray.intersectObject(lab.root,true).find(h=>{
+      for(let o=h.object;o;o=o.parent) if(!o.visible) return false;
+      return true;
+    }));
+    return;
+  }
   let hit = ray
     .intersectObjects(
       scene.children.filter(
@@ -1909,7 +2041,7 @@ r.domElement.addEventListener("pointerup", (e) => {
         : g === roof
           ? "21 组组件 · 峰值功率 8.4 kW"
           : g.name.includes("影音")
-            ? mode === 4 && smart === 2
+            ? !extended && mode === 4 && smart === 2
               ? "播放中"
               : "待机"
             : g.name.includes("沙发")
@@ -1983,7 +2115,7 @@ function draw() {
     dirty = false;
   }
   // 镜头和背景静止时仅刷新角色附近像素。
-  if (!repaint && !air.visible && !power.visible && !beacon.visible) {
+  if (!repaint && !lab && !air.visible && !power.visible && !beacon.visible) {
     let bounds = new T.Box3(
       V(-0.08, -0.1, 1.72),
       V(1.38, 2.18, 3.07),
@@ -2060,6 +2192,7 @@ function frame(now) {
     });
   for (let { dot, path, i, parent } of flows)
     if (parent.visible) path.getPointAt((t * 0.24 + i * 0.1) % 1, dot.position);
+  lab?.tick(t);
   person.userData.animate(t);
   draw();
   count++;

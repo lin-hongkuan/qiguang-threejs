@@ -3,7 +3,7 @@
 function makePlan(T, scene) {
   const scale = 25,
     w = 16 * scale,
-    h = 8 * scale;
+    h = 13 * scale;
   const px = (x) => Math.floor((x + 10) * scale);
   const py = (z) => Math.floor((z + 4) * scale);
   const raw = new Uint8Array(w * h);
@@ -12,7 +12,7 @@ function makePlan(T, scene) {
   for (const group of scene.children) {
     if (
       !group.isGroup ||
-      /^(庭院|屋顶|定位|温度|新风|电能|露台|热图|路径)/.test(group.name)
+      /^(庭院|屋顶|定位|温度|新风|电能|露台|热图|路径|演练)/.test(group.name)
     )
       continue;
     group.traverse((mesh) => {
@@ -46,31 +46,61 @@ function makePlan(T, scene) {
   ctx.fillStyle = "#f4f7f2";
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = "#859e94";
-  const occupied = raw.slice();
-  // 以半径 20 cm 的圆形足迹扩张障碍区，外墙一圈限制在室内。
+  const cutX = px(-2),
+    cutY = py(4);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      if (!(raw[y * w + x] || x === 0 || x === w - 1 || y === 0 || y === h - 1))
+      const i = y * w + x;
+      if (x >= cutX && y >= cutY) {
+        // 东南侧为室外庭院，不能作为跨房间的捷径。
+        raw[i] = 1;
         continue;
-      ctx.fillRect(x, y, 1, 1);
-      for (let v = -5; v <= 5; v++) {
-        if (y + v < 0 || y + v >= h) continue;
-        const r = Math.floor(Math.sqrt(25 - v * v));
-        occupied.fill(
-          1,
-          (y + v) * w + Math.max(0, x - r),
-          (y + v) * w + Math.min(w, x + r + 1),
-        );
       }
+      if (x === 0 || x === w - 1 || y === 0 || y === h - 1) raw[i] = 1;
+      if (raw[i]) ctx.fillRect(x, y, 1, 1);
     }
-  const clear = (x, z) =>
-    x > -10 && x < 6 && Math.abs(z) < 4 && !occupied[w * py(z) + px(x)];
+  ctx.clearRect(cutX, cutY, w - cutX, h - cutY);
+
+  // 每行双向扫描到障碍的横向距离，再跨行取欧氏距离的最小值。
+  // 只存 1 m 范围内的净空，用于不同半径的通行、转弯和临时绕障。
+  const horizontal = new Uint16Array(w * h);
+  const distance = new Float32Array(w * h);
+  for (let row = 0; row < w * h; row += w) {
+    let steps = 0;
+    for (let i = row; i < row + w; i++)
+      horizontal[i] = steps = raw[i] ? 0 : steps + 1;
+    steps = 0;
+    for (let i = row + w - 1; i >= row; i--) {
+      steps = raw[i] ? 0 : steps + 1;
+      horizontal[i] = Math.min(horizontal[i], steps);
+    }
+  }
+  for (let i = 0; i < distance.length; i++) {
+    let best = Math.min(scale, horizontal[i]) ** 2;
+    // 首末行本身都是障碍，搜索半径会在数组边界前收敛。
+    for (let dy = 1; dy * dy < best; dy++) {
+      const dx = Math.min(horizontal[i - dy * w], horizontal[i + dy * w]);
+      best = Math.min(best, dx * dx + dy * dy);
+    }
+    distance[i] = Math.sqrt(best) / scale;
+  }
+
+  const inside = (x, z) =>
+    x > -10 && x < 6 && z > -4 && z < 9 && (x < -2 || z < 4);
+  const clearance = (x, z) => (inside(x, z) ? distance[w * py(z) + px(x)] : 0);
+  const walkRadius = 0.2,
+    epsilon = 1e-5;
+  const clear = (x, z) => clearance(x, z) > walkRadius + epsilon;
+  const world = (i) => [
+    ((i % w) + 0.5) / scale - 10,
+    (Math.floor(i / w) + 0.5) / scale - 4,
+  ];
   function closest(x, z) {
     if (clear(x, z)) return [x, z];
     let d = Infinity,
       result = null;
-    for (let i = 0; i < occupied.length; i++)
-      if (!occupied[i]) {
+    for (let i = 0; i < distance.length; i++)
+      if (distance[i] > walkRadius + epsilon) {
         const a = ((i % w) + 0.5) / scale - 10,
           b = (Math.floor(i / w) + 0.5) / scale - 4,
           dist = (x - a) ** 2 + (z - b) ** 2;
@@ -82,15 +112,45 @@ function makePlan(T, scene) {
     return result;
   }
   // 八邻域 Dijkstra。斜向边必须同时满足相邻两格净空，禁止切墙角。
-  function route(a, b) {
-    const start = closest(...a),
-      stop = closest(...b);
-    if (!start || !stop) return [];
+  function route(
+    a,
+    b,
+    { avoid = [], radius = walkRadius, strict = false } = {},
+  ) {
+    if (!Number.isFinite(radius) || radius < 0 || radius >= 1) return [];
+    // 静态家具上可选最近步行落点，动态危险区内绝不挪动起终点。
+    const start = strict ? a : closest(...a),
+      stop = strict ? b : closest(...b);
+    if (!start || !stop || !inside(...start) || !inside(...stop)) return [];
+    const occupied = new Uint8Array(w * h);
+    for (let i = 0; i < distance.length; i++)
+      occupied[i] = distance[i] <= radius + epsilon;
+    for (const [x, z, r] of avoid) {
+      const limit = r + radius;
+      if (
+        [a, b, start, stop].some(([u, v]) => Math.hypot(x - u, z - v) <= limit)
+      )
+        return [];
+      // 加半个格子的对角线，覆盖所有与风险圆相交的栅格。
+      const extent = limit + Math.SQRT1_2 / scale;
+      for (
+        let v = Math.max(0, py(z - extent));
+        v <= Math.min(h - 1, py(z + extent));
+        v++
+      )
+        for (
+          let u = Math.max(0, px(x - extent));
+          u <= Math.min(w - 1, px(x + extent));
+          u++
+        ) {
+          const i = v * w + u;
+          const [cx, cz] = world(i);
+          if ((cx - x) ** 2 + (cz - z) ** 2 <= extent ** 2) occupied[i] = 1;
+        }
+    }
+    const clear = (x, z) => inside(x, z) && !occupied[w * py(z) + px(x)];
+    if (!clear(...start) || !clear(...stop)) return [];
     const cell = ([x, z]) => py(z) * w + px(x);
-    const world = (i) => [
-      ((i % w) + 0.5) / scale - 10,
-      (Math.floor(i / w) + 0.5) / scale - 4,
-    ];
     const first = cell(start),
       goal = cell(stop);
     if (first === goal) return [start, stop];
@@ -148,7 +208,7 @@ function makePlan(T, scene) {
     }
     return result;
   }
-  return { bitmap, px, py, clear, closest, route };
+  return { bitmap, px, py, clear, closest, route, clearance, inside };
 }
 
 export function createWalk({ T, cam, orbit, scene, canvas }) {
@@ -160,6 +220,8 @@ export function createWalk({ T, cam, orbit, scene, canvas }) {
     ["主卧", 2.15, -0.65, 4.9, -2.37, -0.25],
     ["次卧", -7.12, -0.72, -8.8, -2.95, -0.29],
     ["书房", -6.94, 1.24, -9.45, 2.5, -0.22],
+    ["长辈房", -6.68, 5.04, -9.12, 6.84, -0.3],
+    ["家庭厅", -2.92, 4.65, -4.44, 7.33, -0.25],
   ];
   const ui = document.createElement("div");
   ui.id = "walk-ui";
@@ -183,7 +245,7 @@ export function createWalk({ T, cam, orbit, scene, canvas }) {
   @media(max-width:760px){#locator,#pad{bottom:77px}body:has(aside:not(:empty)) #walk-ui :is(#locator,#pad){bottom:calc(31vh + 85px)}}
   @media(max-height:540px){#locator{bottom:10px}#pad{left:auto;right:2%;bottom:85px}}
   </style>
-  <div id="locator"><select aria-label="切换室内位置"><option value="">房间直达</option>${stops.map(([name], i) => '<option value="' + i + '">' + (i + 1) + "　" + name + "</option>").join("")}</select><canvas width="400" height="200" title="点击平面图移动"></canvas><small>WASD 移动 · 拖动环视</small></div>
+  <div id="locator"><select aria-label="切换室内位置"><option value="">房间直达</option>${stops.map(([name], i) => '<option value="' + i + '">' + (i + 1) + "　" + name + "</option>").join("")}</select><canvas width="400" height="325" title="点击平面图移动"></canvas><small>WASD 移动 · 拖动环视</small></div>
   <div id="pad">${["↑", "←", "↓", "→"].map((s, i) => '<button aria-label="' + ["前进", "向左", "后退", "向右"][i] + '">' + s + "</button>").join("")}</div>`;
   document.body.append(ui);
   const map = ui.querySelector("canvas"),
@@ -204,6 +266,7 @@ export function createWalk({ T, cam, orbit, scene, canvas }) {
       .addScaledVector(cam.getWorldDirection(new T.Vector3()), 1.2);
     if (!redraw) return;
     redraw = false;
+    ctx.clearRect(0, 0, map.width, map.height);
     ctx.drawImage(plan.bitmap, 0, 0);
     ctx.save();
     ctx.translate(plan.px(cam.position.x), plan.py(cam.position.z));
@@ -243,10 +306,12 @@ export function createWalk({ T, cam, orbit, scene, canvas }) {
   };
   map.onclick = (e) => {
     const rect = map.getBoundingClientRect();
-    const pos = plan.closest(
+    const point = [
       ((e.clientX - rect.left) / rect.width) * 16 - 10,
-      ((e.clientY - rect.top) / rect.height) * 8 - 4,
-    );
+      ((e.clientY - rect.top) / rect.height) * 13 - 4,
+    ];
+    if (!plan.inside(...point)) return;
+    const pos = plan.closest(...point);
     if (pos) {
       cam.position.set(pos[0], 1.57, pos[1]);
       redraw = true;
@@ -266,7 +331,7 @@ export function createWalk({ T, cam, orbit, scene, canvas }) {
   window.addEventListener("keydown", (e) => {
     if (!active || e.ctrlKey || e.altKey || e.metaKey || e.target === select)
       return;
-    if (/^Digit[1-7]$/.test(e.code)) teleport(Number(e.key) - 1);
+    if (/^Digit[1-9]$/.test(e.code)) teleport(Number(e.code.at(-1)) - 1);
     if (e.target.type === "range" && e.code.startsWith("Arrow")) return;
     if (codes.includes(e.code)) {
       e.preventDefault();
@@ -346,9 +411,13 @@ export function createWalk({ T, cam, orbit, scene, canvas }) {
     orbit.enabled = true;
     document.body.classList.remove("walking");
   }
-  function route(a, b) {
+  function route(a, b, options) {
     plan ??= makePlan(T, scene);
-    return plan.route(a, b);
+    return plan.route(a, b, options);
   }
-  return { enter, exit, tick, teleport, route };
+  function clearance(x, z) {
+    plan ??= makePlan(T, scene);
+    return plan.clearance(x, z);
+  }
+  return { enter, exit, tick, teleport, route, clearance };
 }
