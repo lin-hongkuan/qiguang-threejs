@@ -1,6 +1,6 @@
 // 以米为单位的成年住户。对各水平截面插值，分别塑造头面、衣褶、四肢和鞋履。
 // 方向为 +Z。静态几何以顶点色合批，躯干、头部、肩肘关节和眼睛可独立动画。
-export function resident(T) {
+export function resident(T, distant = false) {
   const root = new T.Group(),
     upper = new T.Group(),
     head = new T.Group(),
@@ -21,7 +21,7 @@ export function resident(T) {
     cream = 0xfff6e4,
     gold = 0xf0bf70;
   const vec = (a) => new T.Vector3(...a);
-  const mat = new T.MeshStandardMaterial({
+  const mat = distant ? new T.MeshLambertMaterial({ vertexColors: true }) : new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.8,
   });
@@ -53,8 +53,12 @@ export function resident(T) {
     colors = [];
   }
   function ball(c, x, y, z, a, b, d, rot = 0, n = 12) {
+    if (distant) {
+      if (Math.max(a, b, d) < 0.018) return;
+      n = 6;
+    }
     add(
-      new T.SphereGeometry(1, n, Math.max(6, ((n * 2) / 3) | 0))
+      new T.SphereGeometry(1, n, distant ? 4 : Math.max(6, ((n * 2) / 3) | 0))
         .scale(a, b, d)
         .rotateZ(rot)
         .translate(x, y, z),
@@ -62,11 +66,13 @@ export function resident(T) {
     );
   }
   function line(c, r, ...path) {
+    if (distant && r < 0.006) return;
     const curve = new T.CatmullRomCurve3(path.map(vec));
-    add(new T.TubeGeometry(curve, path.length * 2, r, 6, false), c);
+    add(new T.TubeGeometry(curve, path.length * (distant ? 1 : 2), r, distant ? 3 : 6, false), c);
   }
   // 每行：高度、横半径、纵深半径、横向偏移、纵深偏移。
   function loft(c, rows, n = 16, shape = () => 0) {
+    if (distant) n = 7;
     const p = [],
       idx = [];
     rows.forEach(([y, w, d, x = 0, z = 0], j) => {
@@ -395,7 +401,7 @@ export function resident(T) {
       [s * 0.047, 1.554, 0.069],
     );
   }
-  finish(eyes, [0, 1.552, 0]);
+  if (!distant) finish(eyes, [0, 1.552, 0]);
   eyes.position.y = 0.102;
   // 接收离散告警状态。使用秒作为时间基准，重复设置同一状态不会重启动画。
   let alarm = false,
@@ -410,7 +416,7 @@ export function resident(T) {
     phase = T.MathUtils.clamp(phase + (alarm ? 1.55 : -1.25) * dt, 0, 1);
     const raise = phase * phase * (3 - 2 * phase);
     // 由微笑转为抿嘴求助，仍沿用同一个面部网格。
-    if (raise !== previousRaise) {
+    if (!distant && raise !== previousRaise) {
       for (let i = 0; i < lips.length; i += 3) {
         const u = lips[i] / 0.018;
         face.array[lipStart + i + 1] = lips[i + 1] - 0.006 * raise * u * u;

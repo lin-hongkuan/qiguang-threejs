@@ -36,6 +36,16 @@ npm test
 npm run build
 ```
 
+如需复查浏览器交互，安装 Python Playwright 和 Chromium 后，在项目根目录运行以下命令。测试在禁用网络的浏览器上下文中加载内嵌页面，按指定时刻渲染，覆盖分区、路线、报警、热图、储能、喷灌、运维和复位。帧率另用 B 实测。
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/offline.py
+```
+
+## 源码导览
+
 - `main.js` 负责场景合批、光照、交互、粒子流和离屏缓存。`shell.html` 为界面模板，`build.cjs` 使用 esbuild 打包。`licenses/` 保留第三方许可。
 - `wing.js`、`studio.js`、`garden.js` 和 `human.js` 生成南翼、艺体翼、庭院和人物。
 - `walk.js` 共用占用网格和净空数据，供 `routes.js`、`fire.js`、`access.js` 进行步行、疏散和轮椅模拟。

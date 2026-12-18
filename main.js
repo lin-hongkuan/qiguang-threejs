@@ -130,7 +130,13 @@ function batch(g) {
   if (list.length < 2) return;
   const geos = list.map((m) => {
     m.updateMatrix();
-    let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+    // 保留箱体、球体与圆柱体的共享顶点，避免同一顶点重复着色。
+    const geo = m.geometry;
+    if (!geo.index) {
+      const index = new Uint32Array(geo.attributes.position.count);
+      for (let i = 0; i < index.length; i++) index[i] = i;
+      geo.setIndex(new T.BufferAttribute(index, 1));
+    }
     geo.applyMatrix4(m.matrix);
     g.remove(m);
     return geo;
@@ -1241,6 +1247,26 @@ const person = resident(T);
 person.position.set(0.62, 0.025, 2.38);
 person.rotation.y = -0.48;
 scene.add(person);
+// 远景沿用相同骨架和动作，只降低截面细分，并省去亚像素配饰。
+const distantPerson = resident(T, true);
+const lodPairs = [];
+function pairParts(near, far) {
+  if (near.isMesh) {
+    lodPairs.push({ mesh: near, geometry: near.geometry, material: near.material, far });
+  } else near.children.forEach((child, i) => pairParts(child, far?.children[i]));
+}
+pairParts(person, distantPerson);
+let simplified = false;
+function updatePersonDetail() {
+  const distant = eco && !alarm && cam.position.distanceToSquared(person.position) > 14 ** 2;
+  if (distant === simplified) return;
+  simplified = distant;
+  for (const { mesh, geometry, material, far } of lodPairs) {
+    mesh.visible = !distant || !!far;
+    mesh.geometry = distant && far ? far.geometry : geometry;
+    mesh.material = distant && far ? far.material : material;
+  }
+}
 part("一键呼救器");
 box(1.33, 0.86, 2.38, 0.075, 0.22, 0.18, white, 0.03);
 const alarmMat = new T.MeshBasicMaterial({ color: 0x19c994 });
@@ -1303,7 +1329,7 @@ function flow(parent, points, color) {
   );
   trail.castShadow = false;
   const dots = new T.InstancedMesh(
-    new T.SphereGeometry(0.073, 8, 6),
+    new T.IcosahedronGeometry(0.073, 0),
     new T.MeshBasicMaterial({ color }),
     10,
   );
@@ -2149,6 +2175,10 @@ backdrop.add(screen);
 const actors = [person, beacon, air, power];
 const cachedMatrix = new T.Matrix4(),
   pvMatrix = new T.Matrix4();
+// 已知动态物体的最大活动范围，裁掉未变化的屏幕区域。
+const residentBounds = new T.Box3(V(-0.08, -0.1, 1.72), V(1.38, 2.18, 3.07));
+const airBounds = new T.Box3(V(-12.2, -0.1, -4.7), V(3, 2.18, 5));
+const clipBounds = new T.Box3();
 let dirty = true;
 function draw() {
   if (!eco) {
@@ -2174,11 +2204,9 @@ function draw() {
     dirty = false;
   }
   // 镜头和背景静止时仅刷新角色附近像素。
-  if (!repaint && !lab && !air.visible && !power.visible && !beacon.visible) {
-    let bounds = new T.Box3(
-      V(-0.08, -0.1, 1.72),
-      V(1.38, 2.18, 3.07),
-    ).applyMatrix4(pvMatrix);
+  if (!repaint && !lab && !power.visible && !beacon.visible) {
+    const region = air.visible ? airBounds : residentBounds;
+    const bounds = clipBounds.copy(region).applyMatrix4(pvMatrix);
     if (bounds.min.z > 0 && bounds.max.z < 1) {
       const x0 = Math.max(0, ((bounds.min.x + 1) * innerWidth) / 2 - 4),
         y0 = Math.max(0, ((bounds.min.y + 1) * innerHeight) / 2 - 4);
@@ -2299,6 +2327,7 @@ function frame(now) {
     dots.instanceMatrix.needsUpdate = true;
   }
   lab?.tick(t);
+  updatePersonDetail();
   person.userData.animate(t);
   draw();
   bench.after();

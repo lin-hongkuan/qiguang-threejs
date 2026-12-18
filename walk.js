@@ -8,7 +8,7 @@ const inside = (x, z) =>
   x > west && x < west + width && z > north && z < north + depth &&
   (z < 4 || (x >= -10 && x < -2));
 
-function makePlan(T, scene) {
+export function makePlan(T, scene, bitmap = document.createElement("canvas")) {
   const raw = new Uint8Array(w * h);
   const abc = Array.from({ length: 3 }, () => new T.Vector3());
   scene.updateMatrixWorld(true);
@@ -42,7 +42,6 @@ function makePlan(T, scene) {
       }
     });
   }
-  const bitmap = document.createElement("canvas");
   bitmap.width = w;
   bitmap.height = h;
   const ctx = bitmap.getContext("2d");
