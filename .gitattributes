@@ -1,0 +1,11 @@
+# 让 Windows 与其他系统解出的源码、离线页和打包结果保持一致。
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.glb binary
+*.pptx binary
+*.png binary

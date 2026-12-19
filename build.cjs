@@ -18,5 +18,6 @@ fs.writeFileSync(
   "index.html",
   fs.readFileSync("shell.html", "utf8")
     .replace("/*STYLE*/", () => fs.readFileSync("viewer.css", "utf8"))
-    .replace("/*APP*/", () => js.replace(/<\/script/gi, "<\\/script")),
+    .replace("/*APP*/", () => js.replace(/<\/script/gi, "<\\/script"))
+    .replace(/\r\n?/g, "\n"),
 );
