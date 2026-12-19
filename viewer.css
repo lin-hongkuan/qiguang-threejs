@@ -1,0 +1,405 @@
+/* 层级由暖白石材、墨绿和黄铜色统一，避免给实时画布叠加模糊滤镜。 */
+:root {
+  --ink: #1c3933;
+  --jade: #145c4c;
+  --muted: #526961;
+  --wash: #eef2ed;
+  --line: #dce3dc;
+  --paper: #fffefaf7;
+  --edge: clamp(18px, 2.6vw, 52px);
+  --top: clamp(14px, 3vh, 34px);
+  --bottom: clamp(16px, 3.5vh, 40px);
+  --shadow: 0 8px 26px #233c3212, 0 2px 6px #17332b09;
+  --serif: "Songti SC", STZhongsong, "Noto Serif CJK SC", SimSun, serif;
+}
+* {box-sizing: border-box}
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 48% 37%, #fffdf5 0%, #f4f3e9 46%, #dfe6dc 96%);
+  color: var(--ink);
+  font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas {display: block; touch-action: none}
+header, nav, aside, footer, #levels, #tip, #status {position: fixed; z-index: 2}
+header, .row, button, nav, footer {display: flex; align-items: center; gap: 8px}
+.glass, aside, nav, footer {
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  border: 1px solid #fff;
+  border-radius: 16px;
+  padding: 5px;
+}
+button {
+  background: transparent;
+  color: inherit;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 500;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .15s, color .15s, box-shadow .15s;
+}
+svg {width: 19px; height: 19px; stroke-width: 1.75}
+button:disabled {cursor: default; opacity: .55}
+button:hover:enabled {background: #e5eee7}
+button.on, button.primary {
+  background: var(--jade);
+  color: white;
+  box-shadow: inset 0 1px 0 #ffffff24, 0 2px 4px #133f3321;
+}
+button:is(.on, .primary):hover:enabled {background: #0f4b3d}
+button:focus-visible, input:focus-visible, #tags span:focus-visible {
+  outline: 3px solid #bd812b;
+  outline-offset: 1px;
+}
+button[hidden], aside:empty, .walking :is(#tip, #status) {display: none}
+input {accent-color: var(--jade); cursor: pointer; margin: 0}
+
+/* 页眉在近景和夜景中保留独立底色。 */
+header {inset: var(--top) var(--edge) auto; justify-content: space-between; pointer-events: none}
+.identity {gap: 12px; line-height: 1.25}
+.identity strong {font: 700 28px/1 var(--serif); letter-spacing: .13em}
+.identity .sub {
+  display: grid;
+  gap: 4px;
+  border-left: 1px solid #71857c66;
+  padding-left: 16px;
+  font-weight: 600;
+  letter-spacing: .1em;
+}
+.identity small {color: inherit; font-size: 11px; font-weight: 400; letter-spacing: .04em; opacity: .78}
+:is(.closeup,.walking) .identity, body[style*="radial-gradient"] .identity {
+  padding-right: 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+#logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: #124c40 center/82% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='27.5' cy='11' r='4.7' fill='%23e8bc70'/%3E%3Cg fill='none' stroke='%23fffcf0' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 29V11l14-4v22m0-20 4 1M7 21l13-4 14 4v8M4 30h32M13 29v-9m14 9v-9'/%3E%3C/g%3E%3C/svg%3E");
+}
+#logo svg {display: none}
+.utilities {pointer-events: auto; gap: 2px; color: var(--ink)}
+.clock {padding: 0 14px 0 9px; margin-right: 3px; border-right: 1px solid var(--line); font-weight: 600}
+.clock svg {color: #bc7616}
+#hour {width: clamp(82px, 7.2vw, 136px); margin-left: 5px}
+.square {width: 38px; height: 38px; padding: 0}
+#levels, footer {left: 50%; transform: translateX(-50%); gap: 3px}
+#levels {top: var(--top)}
+#levels button {height: 38px; padding: 0 17px}
+nav {
+  left: var(--edge);
+  top: calc(50% - 4px);
+  transform: translateY(-50%);
+  flex-direction: column;
+  padding: 7px;
+  gap: clamp(2px, .6vh, 6px);
+  max-height: calc(100vh - 186px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+nav button {
+  flex-direction: column;
+  width: 59px;
+  min-height: clamp(42px, 8.15vh, 68px);
+  font-size: 13px;
+  gap: 4px;
+  padding: 0;
+}
+nav svg {width: 21px; height: 21px}
+footer {bottom: var(--bottom)}
+footer button {height: 42px; padding: 0 16px}
+#view-labels.on {background: #deeee5; color: #0a5644; box-shadow: none}
+#view-labels.on:hover {background: #d0e7d9}
+#view-tour:not(.on) {color: var(--jade); font-weight: 600}
+#view-tour svg {fill: currentColor; width: 16px}
+#status, #tip {
+  bottom: calc(var(--bottom) + 10px);
+  padding: 8px 11px;
+  border-radius: 10px;
+  color: #425b52;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+#status {left: calc(var(--edge) - 8px); gap: 9px}
+#tip {right: calc(var(--edge) - 8px); pointer-events: none}
+#status::before, #tags span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #238161;
+  box-shadow: 0 0 0 3px #28876220;
+  border-radius: 50%;
+}
+.closeup :is(#status,#tip), body[style*="radial-gradient"] :is(#status,#tip), #status:hover:enabled {
+  color: var(--ink) !important;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+/* 右侧功能面板 */
+aside {
+  right: var(--edge);
+  top: calc(50% - 4px);
+  transform: translateY(-50%);
+  width: clamp(296px, 23vw, 334px);
+  max-height: calc(100vh - 192px);
+  padding: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #adbeb3 transparent;
+}
+h2 {font-size: 19px; letter-spacing: .06em; margin: 0 auto 0 0}
+p {line-height: 1.75; color: var(--muted); font-size: 13px; margin: 10px 0}
+small {font-size: 12px; color: var(--muted)}
+aside b {font-size: 24px; color: var(--jade)}
+aside input {width: 100%; margin: 9px 0}
+aside button {background: var(--wash); flex: 1; padding: 9px 7px; font-size: 13px; border-radius: 9px}
+aside > button, aside .primary {width: 100%; margin-top: 7px}
+aside .row {gap: 6px; margin: 10px 0; flex-wrap: wrap}
+aside .row:first-child {margin-top: 0}
+aside .row .primary {margin: 0; width: auto}
+#close {padding: 6px; flex: 0 0 31px; border-radius: 50%}
+.topics {display: flex; gap: 3px; background: var(--wash); border-radius: 12px; padding: 4px; margin: 12px 0 15px}
+.topics button {background: transparent; font-weight: 600; padding: 7px 3px}
+.topics button.on, .topics button.on:hover:enabled {background: white; box-shadow: 0 2px 6px #16382e18; color: var(--jade)}
+#detail {border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px}
+.bar {height: 7px; background: linear-gradient(90deg, #308ff5, #fada55, #ed5337); border-radius: 4px; margin-top: 14px}
+#steps {display: flex; gap: 4px; margin: 16px 0 6px}
+#steps span {flex: 1; font-size: 12px; color: #627971; border-top: 3px solid #d3ded9; padding-top: 6px}
+#steps .done {color: var(--jade); border-color: var(--jade)}
+#steps .alarm {color: #b63324; border-color: #d54930}
+#choices, #switches, #chapters {display: grid; gap: 6px; margin: 12px 0}
+#choices {grid-template-columns: repeat(2,minmax(0,1fr))}
+#switches {grid-template-columns: repeat(3,minmax(0,1fr))}
+#switches button {font-size: 12px; padding: 8px 2px}
+#switches button.on {background: #fbebbf; color: #784311; box-shadow: none}
+
+/* 场景导览和人物 */
+.shot-id, .place {font-size: 12px; color: #88602d; font-weight: 600; letter-spacing: .04em}
+.shot-id {border-top: 1px solid var(--line); padding-top: 14px}
+h3 {font: 700 23px/1.3 var(--serif); margin: 6px 0 0; letter-spacing: .04em}
+#stride {font-size: 13px; line-height: 2; min-height: 2em; color: var(--jade); font-weight: 600}
+#chapters {grid-template-columns: repeat(5, minmax(0,1fr)); margin-top: 16px}
+#chapters button {padding: 7px 0; font-weight: 600}
+.tour-nav button {padding: 10px 4px}
+#tour-play {flex: 1.35}
+#tour-progress {height: 3px; background: #e5eae3; border-radius: 4px; overflow: hidden}
+#tour-progress i {display: block; height: 100%; background: #b78a43; transform-origin: left; transform: scaleX(0)}
+#audio-note {display: block; text-align: center}
+/* 场景标签与动线 */
+#tags, #route {position: fixed; inset: 0; pointer-events: none}
+#tags span {
+  position: absolute;
+  transform: translate(-50%,-100%);
+  background: #133932ed;
+  color: white;
+  padding: 5px 11px;
+  white-space: nowrap;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 3px 10px #19362924;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity .15s;
+}
+#tags span::before {width: 6px; height: 6px; margin-right: 8px; background: #7dedc2}
+#tags span::after {content: ""; position: absolute; left: 50%; top: 100%; height: 19px; border-left: 1px solid white}
+#tags span em {display: block; font-style: normal; font-size: 11px; text-align: center; color: #b2f1d7; margin-top: 3px}
+#tags span.plan {transform: translate(-50%,-50%); border-radius: 9px; padding: 7px 13px}
+#tags span.plan::after, #tags span.plan::before, body:has(#metrics) #tags span::before {display: none}
+#tags span.risk {background: #b3381f}
+#tags span.risk::before {background: #ffcec1}
+#tags span:hover {background: #186c57}
+body:has(#metrics) #tags span {text-align: center; white-space: pre; line-height: 1.35; border-radius: 8px; padding: 5px 8px}
+body:has(#metrics) #tags span::first-line {font-weight: 700; color: #bfeddc}
+#route {width: 100%; height: 100%; filter: drop-shadow(0 2px 3px #10271940)}
+@keyframes slideAlong {to {stroke-dashoffset: -38}}
+.march {animation: slideAlong 1.2s linear infinite}
+
+/* 基准测试 */
+#benchmark {color: var(--ink); width: min(410px,95vw); border: none; border-radius: 18px; padding: clamp(14px,4vw,24px)}
+#benchmark::backdrop {background: #10231f66}
+#benchmark table {width: 100%; font-size: 13px; text-align: right; border-collapse: collapse}
+#benchmark th, #benchmark td {padding: 8px 0; border-bottom: 1px solid var(--line)}
+#benchmark :is(td,th):first-child {text-align: left}
+#benchmark tr:last-child {font-weight: 700}
+#benchmark form {display: flex; justify-content: end; gap: 4px}
+#benchmark button {padding: 10px}
+.testing * {pointer-events: none !important}
+#progress {position: fixed; top: 15%; left: 50%; transform: translateX(-50%); z-index: 8; background: #113e37; color: #fff; padding: 10px 16px; border-radius: 25px; white-space: nowrap}
+
+@media (max-width: 1050px) {
+  #tip, .identity .sub {display: none}
+  footer button {padding: 0 11px}
+  body:has(#metrics) #tags span {font-size: 10px; padding: 3px}
+}
+@media (min-width: 761px) and (max-width: 985px) {
+  :root {--edge: 13px}
+  #levels button {padding: 0 11px}
+  .square {width: 32px}
+  #hour {width: 60px; margin: 0}
+  .clock {gap: 4px; padding: 0 8px 0 4px}
+  .clock svg {display: none}
+  #status {font-size: 11px; padding-inline: 6px}
+  nav button {width: 50px}
+  aside {width: 278px; padding: 15px}
+}
+@media (min-width: 761px) and (max-height: 790px) {
+  aside:has(#battery) {padding: 14px 17px}
+  aside:has(#battery) :is(.topics,.row,p,input) {margin: 4px 0}
+  #daily svg {max-height: 110px}
+}
+@media (min-width: 761px) and (max-height: 710px) {
+  :root {--top: 12px; --bottom: 12px}
+  nav, aside {max-height: calc(100vh - 148px)}
+  nav {padding: 5px; gap: 2px}
+  nav button {min-height: clamp(41px, calc(14vh - 25px), 59px); gap: 1px; font-size: 12px}
+  nav svg {width: 18px; height: 18px}
+  aside {padding: 15px}
+}
+@media (min-width: 761px) and (max-height: 475px) {
+  nav button {flex-direction: row; gap: 5px; width: 65px; min-height: 32px}
+}
+@media (max-width: 760px) {
+  :root {
+    --edge: max(3vw,env(safe-area-inset-left),env(safe-area-inset-right));
+    --top: max(10px,env(safe-area-inset-top));
+    --bottom: max(10px,env(safe-area-inset-bottom));
+    --nav-top: calc(var(--top) + 50px);
+  }
+  #status, #hour {display: none}
+  .glass, nav, footer {padding: 4px; border-radius: 14px}
+  .identity {gap: 7px}
+  .identity strong {font-size: 21px; letter-spacing: .08em}
+  :is(.closeup,.walking) .identity, body[style*="radial-gradient"] .identity {padding-right: 8px}
+  #logo {width: 38px; height: 38px; border-radius: 11px}
+  .utilities {gap: 1px}
+  .clock {gap: 5px; font-size: 13px; padding: 0 9px 0 5px; cursor: pointer}
+  .square {width: 34px; height: 32px}
+  .utilities svg {width: 17px; height: 17px}
+  nav {
+    inset: var(--nav-top) var(--edge) auto;
+    transform: none;
+    display: grid;
+    grid-template-columns: repeat(7,minmax(0,1fr));
+    gap: 2px;
+    overflow: visible;
+    max-height: none;
+  }
+  nav button {width: 100%; height: 48px; min-height: 0; gap: 2px; font-size: 12px}
+  nav svg {width: 19px; height: 19px}
+  #levels {top: calc(var(--nav-top) + 66px); gap: 2px}
+  #levels button {font-size: 13px; height: 33px; padding: 0 clamp(14px,4vw,24px)}
+  footer {
+    width: min(calc(100% - var(--edge) * 2),470px);
+    display: grid;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    gap: 1px;
+  }
+  footer button {font-size: 12px; gap: 5px; padding: 0; height: 40px}
+  footer svg {width: 17px; height: 17px}
+  aside {
+    inset: auto var(--edge) calc(var(--bottom) + 58px);
+    transform: none;
+    width: auto;
+    max-height: 31vh;
+    padding: 12px 14px;
+  }
+  aside h2 {font-size: 17px}
+  aside p {margin: 6px 0; line-height: 1.5}
+  aside .row, .topics {margin: 6px 0}
+  .topics button {padding: 6px 4px}
+  aside button {padding: 8px 4px}
+  #choices {grid-template-columns: repeat(3,minmax(0,1fr))}
+  #choices button {font-size: 12px; padding-inline: 0}
+  #tags span, body:has(#metrics) #tags span, #tags span.plan {font-size: 9px; padding: 3px 5px}
+  body:has(#metrics) #tags span {padding-inline: 2px}
+  #tags span::before {display: none}
+  #tags span::after {height: 10px}
+  #tags span em {font-size: 9px}
+  aside:has(#chapters) {max-height: min(40vh,345px)}
+  .shot-id {border: 0; padding: 0}
+  h3 {font-size: 19px; margin-top: 4px}
+  #chapters {margin: 10px 0 6px; gap: 4px}
+  #chapters button {padding: 6px 0}
+  .tour-nav button {padding-block: 8px}
+  #progress {top: 54%}
+}
+@media (max-width: 535px) {
+  aside:has(#chapters) > .row:first-child {margin-bottom: 0}
+  aside:has(#person-lin) {max-height: min(36vh,315px)}
+  .shot-id, .place {position: absolute; right: 56px; top: 18px}
+}
+/* 竖屏整栋视图上下留白充足，显示项目资料和触屏提示。 */
+@media (min-height: 690px) and (max-width: 760px) and (max-aspect-ratio: 3/5) {
+  body[data-mode="0"]:has(#levels [data-level="all"].on):has(aside:empty) {
+    .identity .sub {
+      display: grid;
+      gap: 10px;
+      position: fixed;
+      top: calc(25vh + 38px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0;
+      border: none;
+      text-align: center;
+      white-space: nowrap;
+      font: 700 22px/1.2 var(--serif);
+      letter-spacing: .15em;
+    }
+    .identity small {
+      font: 400 12px/1.5 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      letter-spacing: .07em;
+    }
+    #tip {
+      display: block;
+      right: 50%;
+      transform: translateX(50%);
+      bottom: calc(var(--bottom) + 73px);
+      white-space: nowrap;
+      font-size: 0;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+      color: inherit !important;
+    }
+    #tip::before {content: "单指旋转　·　双指缩放　·　轻触查看"; font-size: 12px}
+  }
+  body[style*="radial-gradient"] .identity .sub {color: white}
+  body[style*="radial-gradient"][data-mode="0"]:has(#levels [data-level="all"].on):has(aside:empty) #tip {color: white !important}
+}
+@media (max-width: 355px) {
+  .identity strong {font-size: 18px}
+  .square {width: 30px}
+  .clock {padding: 0 6px 0 2px}
+  footer button {gap: 3px}
+  #benchmark button {padding-inline: 6px}
+}
+@media (max-width: 760px) and (max-height: 550px) {
+  :root {--top: max(4px,env(safe-area-inset-top)); --nav-top: calc(var(--top) + 46px); --bottom: 4px}
+  nav button {height: 32px}
+  nav svg, footer svg {display: none}
+  #levels {top: calc(var(--nav-top) + 46px)}
+  #levels button, footer button {height: 30px}
+  aside {bottom: 48px}
+}
+@media (prefers-reduced-motion: reduce) {
+  .march {animation: none}
+  button, #tags span {transition: none}
+}

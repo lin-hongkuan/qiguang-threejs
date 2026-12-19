@@ -10,7 +10,10 @@ const js = require("esbuild").buildSync({
   minify: true,
   write: false,
   define: { __PEOPLE_GZ__: JSON.stringify(assets) },
-}).outputFiles[0].text;
+}).outputFiles[0].text
+  // 规范库内嵌着色器的缩进，保持离线构建物可做空白检查。
+  .replace(/^[\t ]+/gm, spaces => spaces.replaceAll("\t", "  "))
+  .replace(/[\t ]+$/gm, "");
 fs.writeFileSync(
   "index.html",
   fs.readFileSync("shell.html", "utf8")

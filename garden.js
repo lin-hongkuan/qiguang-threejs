@@ -1,8 +1,9 @@
+import { buildCanopy } from "./villa-canopy.js";
 // 西南角的庭院。各分组沿用住宅的顶点色材质，构建后参与静态合批和拾取。
-export function buildGarden({ T, box, cyl, rod, mesh, part, white, dark, brass, green }) {
+export function buildGarden({ T, box, cyl, mesh, part, white, dark, brass, green }) {
   const tau = Math.PI * 2;
   const ground = -0.25, water = -0.118;
-  const stone = 0x80877f, ash = 0xb6b6a5, bark = 0x704632;
+  const stone = 0x80877f, ash = 0xb6b6a5;
 
   function facet(x, y, z, rx, ry, rz, color, turn = 0) {
     const m = mesh(new T.DodecahedronGeometry(1), color, x, y, z);
@@ -118,19 +119,7 @@ export function buildGarden({ T, box, cyl, rod, mesh, part, white, dark, brass, 
   }
 
   part("庭院 · 丹枫");
-  const fork = [-14.39, 0.52, 5.66];
-  rod([-14.52, ground, 5.73], fork, 0.091, bark);
-  for (const [x, y, z, r] of [
-    [-14.93, 1.08, 5.9, 0.46], [-14.71, 1.61, 5.27, 0.55],
-    [-13.99, 1.65, 5.56, 0.65], [-14.54, 1.92, 5.72, 0.57],
-    [-14.43, 1.32, 6.13, 0.54], [-13.59, 1.29, 5.62, 0.51],
-  ]) {
-    const joint = [(x + fork[0]) / 2, y * 0.72, (z + fork[2]) / 2];
-    rod(fork, joint, 0.048, bark);
-    rod(joint, [x, y, z], 0.032, bark);
-    facet(x, y, z, r, r * 0.53, r * 0.81, y > 1.5 ? 0xd8542e : 0xaf4030, y);
-    facet(x + 0.15, y + 0.09, z - 0.08, r * 0.8, r * 0.44, r * 0.8, 0xf28137, x);
-  }
+  buildCanopy({ T, mesh }, "maple");
 
   part("庭院 · 汀步与石灯");
   for (const [i, [x, z]] of [

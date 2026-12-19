@@ -230,7 +230,7 @@ export function buildWing({
   const end = 9.3, start = 4.322;
   const half = (end - start) / 2, center = start + half;
   box(-6, 3, center, 8.6, 0.25, 2 * half, white, 0, roof);
-  box(-6, 2.918, center, 8.642, 0.073, 2 * half, dark, 0, roof);
+  box(-6, 2.918, center, 8.642, 0.073, 2 * half + 0.034, dark, 0, roof);
   box(-10.21, 3.188, center, 0.154, 0.145, 2 * half, 0xecede8, 0, roof);
   // 东侧女儿墙预留 28 cm 的排水口，接入雨水回用系统。
   for (const [a, b] of [[start, 8.78], [9.06, end]])

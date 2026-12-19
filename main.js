@@ -1,3 +1,5 @@
+import { buildCanopy } from "./villa-canopy.js";
+import { zoneData, lowerCount, floorArea, indoorArea, roomsAt } from "./villa-plan.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -5,6 +7,16 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   createIcons,
   House,
+  UsersRound,
+  Play,
+  Footprints,
+  SquareStack,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Piano,
+  MoveUpRight,
+  SunMedium,
   Gauge,
   ShieldCheck,
   Wind,
@@ -46,17 +58,17 @@ const sun = new T.DirectionalLight(0xffedd3, 2),
   sky = new T.HemisphereLight(0xfffaff, 0xc5c1ae, 1.8);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
-  left: -17,
-  right: 17,
-  top: 17,
-  bottom: -17,
+  left: -18.5,
+  right: 18.5,
+  top: 18.5,
+  bottom: -18.5,
   near: 0.1,
   far: 60,
 });
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.022;
 sun.shadow.bias = -0.00025;
-sun.target.position.set(-4, 0, 2);
+sun.target.position.set(-1.2, 1.9, 2.1);
 scene.add(sun, sky, sun.target);
 let seed = 124,
   rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -80,7 +92,8 @@ const group = (name, parent = scene) => {
   return g;
 };
 let obj = group("庭院"),
-  roof = group("屋顶光伏"),
+  roof = group("屋顶 · 庭院两翼"),
+  arrayPV = group("屋顶光伏"),
   front = group("南立面"),
   lights = [],
   rooms = [],
@@ -251,73 +264,12 @@ for (let x of [1.439, 6.007]) {
   for (let y of [0.172, 0.4, 0.629]) box(x, y, 5.01, 0.024, 0.023, 1.492, dark);
   box(x, 0.749, 5.01, 0.083, 0.052, 1.562, oak, 0.013);
 }
-function tree(x, z, s) {
-  cyl(x, s * 0.65 - 0.25, z, 0.075 * s, 1.4 * s, 0x694831, 0.13 * s);
-  for (let i = 0; i < 10; i++) {
-    let a = i * 2.4,
-      k = rand() * 0.6 * s,
-      u = x + k * Math.sin(a),
-      v = z + k * Math.cos(a),
-      y = (1.5 + rand() * 0.96) * s;
-    rod([x, 0.6 * s, z], [u, y, v], 0.04 * s, 0x694831);
-    let m = mesh(
-      new T.DodecahedronGeometry((0.46 + 0.26 * rand()) * s, 1),
-      [0x699749, 0x427451, 0x8aab4c, 0x588947][i % 4],
-      u,
-      y,
-      v,
-    );
-    m.rotation.y = a;
-    m.scale.y = 1.2;
-  }
-}
-for (let a of [
-  [-15.18, 2.1, 0.94],
-  [-10.76, -5.3, 1.03],
-  [7.03, 9.7, 1.21],
-  [-15.33, -3.6, 1.22],
-  [-5, -5.44, 1.05],
-  [7.13, -5.13, 1.27],
-  [7.36, 5.35, 0.86],
-  [2, -5.4, 1.14],
-])
-  tree(...a);
-for (let i = 0; i < 110; i++) {
-  let x = rand() * 23 - 15.5,
-    z = i < 45 ? -5.35 : i < 73 ? 9.95 : rand() * 15 - 5;
-  if (i >= 73) x = -15.56;
-  else if (z > 4 && x < -10) continue;
-  if (z > 4 && x > -2.4) continue;
-  let s = 0.17 + 0.34 * rand(),
-    centerZ = z + rand() * 0.47;
-  mesh(
-    new T.DodecahedronGeometry(s, 0),
-    [0x45815a, 0x7c9e42, 0xb3c557][i % 3],
-    x,
-    -0.13,
-    centerZ,
-  );
-  if (i % 3 === 0)
-    for (let j = 0; j < 5; j++) {
-      const a = j * 2.4,
-        dx = 0.54 * s * Math.cos(a),
-        dz = 0.54 * s * Math.sin(a);
-      const flower = mesh(
-        new T.IcosahedronGeometry(0.061, 0),
-        [white, 0xffae50, 0xe97b4c][(i / 3) % 3],
-        x + dx,
-        s * 0.786 - 0.126,
-        centerZ + dz,
-      );
-      flower.scale.y = 0.85;
-    }
-}
+buildCanopy({ T, mesh, rand }, "grounds");
 // 低矮庭院边界及花坛
 for (const [x, z, w, d] of [
   [-8.84, 11.089, 14.51, 0.097],
   [-4, -6.054, 23.93, 0.094],
   [-16.07, 2.52, 0.095, 17.01],
-  [8.07, 2.52, 0.095, 17.01],
 ]) {
   box(x, -0.151, z, w, 0.198, d, 0xad9977);
   box(x, -0.036, z, w + 0.026, 0.04, d + 0.026, 0xeee3ca);
@@ -329,17 +281,6 @@ for (let i = 0; i < 7; i++) {
   box(6.98,-0.222,4.76+i*0.62,0.94,0.065,0.53,0xede6d6,0.026);
 }
 for(let i=0;i<6;i++) box(-9.32+i*1.24,-0.16,9.54,1.22,0.19,0.105,0xc39870);
-for(let i=0;i<28;i++) {
-  let x=-9.91+i*0.27;
-  for(let j=0;j<2;j++){
-    const z=9.93+0.45*j+rand()*0.16;
-    const s=0.23+0.16*rand();
-    mesh(new T.DodecahedronGeometry(s,0),[0x5f9251,0x8aa94c,0x528260][i%3],x,-0.1,z);
-    if (i%2===j) for(let k=0;k<4;k++)
-      mesh(new T.IcosahedronGeometry(0.065,0),[0xf3ad48,0xfff2c4,0xdf8260][i%3],
-        x+0.12*Math.sin(k*1.7),s*0.8-0.09,z+0.13*Math.cos(k*1.7));
-  }
-}
 for(let x of [2.1,5.18]) {
   for(let d of [-0.19,0.19])box(x,0,6.58+d,0.11,0.50,0.085,dark,0,obj);
 }
@@ -350,13 +291,7 @@ for(let i=0;i<7;i++){
   const stone=cyl(x,-0.236,z,0.357,0.043,i%2 ? 0xe9e1c8 : 0xe0d7b9,0.36,hatch);
   stone.scale.z=0.79;
 }
-for (let i=0;i<18;i++){
-  const x=1.93+0.20*i,z=10.62+0.135*Math.cos(i*0.51);
-  const s=0.19+rand()*0.16;
-  mesh(new T.DodecahedronGeometry(s,0),[0x477954,0x86a845,0x6c9951][i%3],x,-0.105,z,hatch);
-  if(i%2===0) for (let j=0;j<3;j++)
-     mesh(new T.IcosahedronGeometry(0.064,0),[0xffc563,0xfff3e0,0xe78258][j],x+0.10*Math.sin(j*2.1),s*0.81-0.088,z+0.10*Math.cos(j*2.1),hatch);
-}
+buildCanopy({ T, mesh, rand, hatch }, "hatch");
 // 程序木地板和瓷砖
 part("橡木地板");
 for (let j = 0; j < 40; j++) {
@@ -424,7 +359,7 @@ for (let x of [-6, 6]) {
     // 西翼通道净宽1.2米
     for (const [z, d] of [
       [0.325, 0.65],
-      [2.925, 2.15],
+      [2.225, 0.75],
     ]) {
       wall(x, z, 0.16, d, 1.08);
       box(x, 1.985, z, 0.16, 1.78, d, white, 0, front);
@@ -550,17 +485,11 @@ box(0, 2.639, 4.466, 2.108, 0.112, 0.953, dark, 0.017, front);
 box(0, 2.583, 4.805, 1.861, 0.018, 0.059, 0xffe4a2, 0, front);
 box(0.46, 1.1, 4.1, 0.055, 0.52, 0.07, brass, 0, front);
 
-// 光伏阵列
-box(-2, 3, 0, 16.6, 0.25, 8.6, white, 0.04, roof);
-box(-2, 2.918, 0, 16.642, 0.073, 8.642, dark, 0.015, roof);
-for (let i of [-1, 1]) {
-  box(-2, 3.188, i * 4.21, 16.589, 0.145, 0.154, 0xecede8, 0, roof);
-  box(-2 + i * 8.21, 3.188, 0, 0.154, 0.145, 8.266, 0xecede8, 0, roof);
-}
-box(-2, 3.14, 0, 16.26, 0.06, 8.26, 0x647875, 0, roof);
+// 主楼光伏上移，两翼保留一层屋面。
+arrayPV.position.y = 6.32 - 3.16;
 for (let x of [-8.6, -6.4, -4.2, -2, 0.2, 2.4, 4.6])
   for (let z of [-2.6, 0, 2.6]) {
-    box(x, 3.21, z, 2.09, 0.1, 2.38, 0xbdcbd0, 0, roof);
+    box(x, 3.21, z, 2.09, 0.1, 2.38, 0xbdcbd0, 0, arrayPV);
     for (let i = -2; i <= 2; i++)
       for (let j = 0; j < 6; j++)
         box(
@@ -572,7 +501,7 @@ for (let x of [-8.6, -6.4, -4.2, -2, 0.2, 2.4, 4.6])
           0.368,
           0x213e61,
           0,
-          roof,
+          arrayPV,
         );
   }
 // 客厅
@@ -934,50 +863,6 @@ box(-0.854, 1.273, 2.794, 0.815, 0.486, 0.017, 0x9e744e);
     rod([3, 1.081, 2], [x, y, z], 0.006, jade);
     oval(x, y, z, 0.047, 0.064, 0.047, [clay, white, 0xffba33][i % 3]);
   }
-  part("餐厅 · 餐边柜");
-  box(5.639, 0.467, 2.85, 0.492, 0.884, 1.575, oak, 0.026);
-  box(5.608, 0.927, 2.85, 0.578, 0.041, 1.6, pearl, 0.019);
-  for (let i = 0; i < 3; i++) {
-    let z = 2.33 + i * 0.52;
-    box(5.365, 0.48, z, 0.056, 0.793, 0.505, ash, 0.018);
-    rod([5.337, 0.735, z], [5.301, 0.735, z], 0.027, brass);
-  }
-  plant(5.528, 0.949, 2.234, 0.477);
-  for (let i = 0; i < 4; i++)
-    box(
-      5.584,
-      0.982 + i * 0.068,
-      3.383,
-      0.324,
-      0.065,
-      0.406,
-      [clay, white, jade, walnut][i],
-      0.009,
-    ).rotation.y = i * 0.107;
-  for (let i = 0; i < 3; i++) {
-    let h = 0.252 + i * 0.114,
-      z = 2.513 + 0.253 * i;
-    cyl(
-      5.576,
-      0.948 + h * 0.356,
-      z,
-      0.111,
-      h * 0.712,
-      [jade, white, clay][i],
-      0.082,
-    );
-    cyl(
-      5.576,
-      0.948 + h * 0.747,
-      z,
-      0.062,
-      h * 0.092,
-      [jade, white, clay][i],
-      0.111,
-    );
-    cyl(5.576, 0.948 + h * 0.896, z, 0.062, h * 0.208, [jade, white, clay][i]);
-  }
-
   // 南向户外休闲平台
   part("露台 · 休闲桌椅");
   for (let i of [-1, 1]) chair(4.72 + i * 0.8, -0.061, 5.02, i * 1.82, pearl);
@@ -994,7 +879,7 @@ for (const roomPart of scene.children) {
   if (/^(客厅|餐厅) · /.test(roomPart.name)) roomPart.scale.x = -1;
   if (roomPart.name === "客厅 · 茶几") roomPart.position.z = -0.268;
   if (roomPart.name === "餐厅 · 四人餐桌" || roomPart.name === "餐厅 · 花器")
-    roomPart.position.set(-0.70,0,-0.02);
+    roomPart.position.set(-0.70,0,-0.13);
 }
 
 // 西翼：次卧和通往画室的书房
@@ -1212,61 +1097,45 @@ for (const roomPart of scene.children) {
     box(-8.56, 0.561, z, 0.051, 0.252, 0.038, dark);
     box(-8.592, 0.691, z, 0.313, 0.048, 0.063, dark, 0.019);
   }
-  part("书房 · 窗下阅读榻");
-  box(-7.1, 0.216, 3.46, 1.56, 0.384, 0.75, cedar, 0.019);
-  for (let x of [-7.48, -6.72]) {
-    box(x, 0.223, 3.079, 0.722, 0.312, 0.024, white, 0.013);
-    box(x, 0.263, 3.054, 0.179, 0.022, 0.031, brass);
-  }
-  box(-7.1, 0.475, 3.46, 1.56, 0.143, 0.741, sand, 0.066);
-  box(-7.1, 0.772, 3.793, 1.56, 0.545, 0.156, lake, 0.066);
-  for (let x of [-7.603, -6.598])
-    box(
-      x,
-      0.748,
-      3.572,
-      0.406,
-      0.404,
-      0.163,
-      x < -7 ? clay : teal,
-      0.073,
-    ).rotation.set(-0.2, 0, 0.15);
 }
 
 import { buildWing } from "./wing.js";
 import { buildStudio } from "./studio.js";
 import { buildGarden } from "./garden.js";
-const kit = { T, box, oval, cyl, rod, mesh, part, plant, front, roof, white, dark, oak, brass, glass, green };
+import { buildVillaShell } from "./villa-shell.js";
+import { buildVillaInterior } from "./villa-interior.js";
+import { buildStairs } from "./villa-stairs.js";
+import { buildPartitions } from "./villa-partitions.js";
+import { buildCourtyard } from "./villa-courtyard.js";
+import { buildPool } from "./villa-pool.js";
+import { createVillaMusic } from "./villa-music.js";
+import { createResidents } from "./villa-residents.js";
+const kit = { T, box, oval, cyl, rod, mesh, part, plant, front, roof, white, dark, oak, brass, glass, green, group, batch };
 buildWing(kit);
 buildStudio(kit);
 buildGarden(kit);
 
-// HUMAN
-import { resident } from "./human.js";
-const person = resident(T);
-person.position.set(0.62, 0.025, 2.38);
-person.rotation.y = -0.48;
-scene.add(person);
-// 远景沿用相同骨架和动作，只降低截面细分，并省去亚像素配饰。
-const distantPerson = resident(T, true);
-const lodPairs = [];
-function pairParts(near, far) {
-  if (near.isMesh) {
-    lodPairs.push({ mesh: near, geometry: near.geometry, material: near.material, far });
-  } else near.children.forEach((child, i) => pairParts(child, far?.children[i]));
-}
-pairParts(person, distantPerson);
-let simplified = false;
-function updatePersonDetail() {
-  const distant = eco && !alarm && cam.position.distanceToSquared(person.position) > 14 ** 2;
-  if (distant === simplified) return;
-  simplified = distant;
-  for (const { mesh, geometry, material, far } of lodPairs) {
-    mesh.visible = !distant || !!far;
-    mesh.geometry = distant && far ? far.geometry : geometry;
-    mesh.material = distant && far ? far.material : material;
+const stairs = buildStairs(kit);
+const upper = buildVillaShell(kit);
+const upstairs = buildVillaInterior(kit);
+const eastCourt = buildPool(kit);
+const courtyard = buildCourtyard(kit);
+const partitions = buildPartitions(kit);
+const people = createResidents(T, scene);
+const { lin: person, zhou: companion } = people;
+Promise.all([person.userData.ready, companion.userData.ready]).then(() => {
+  document.body.dataset.residents = "ready";
+  refresh();
+});
+const music = createVillaMusic(upstairs.piano, (playing) => {
+  const control = $("#play-piano");
+  if (control) {
+    control.textContent = playing ? "停止演奏" : "演奏《栖光》";
+    control.setAttribute("aria-pressed", String(playing));
   }
-}
+  dirty = true;
+});
+
 part("一键呼救器");
 box(1.33, 0.86, 2.38, 0.075, 0.22, 0.18, white, 0.03);
 const alarmMat = new T.MeshBasicMaterial({ color: 0x19c994 });
@@ -1287,33 +1156,21 @@ for (let i = 0; i < 3; i++) {
   );
   m.rotation.x = -pi / 2;
 }
-const zoneData = [
-  ["客厅", 3, 2, 6, 4, 1],
-  ["餐厅", -3, 2, 6, 4, 0.2],
-  ["厨房", -4, -2, 4, 4, 2.5],
-  ["卫浴", -0.5, -2, 3, 4, -1],
-  ["主卧", 3.5, -2, 5, 4, -0.3],
-  ["次卧", -8, -2, 4, 4, -0.1],
-  ["书房", -8, 2, 4, 4, 0.6],
-  ["长辈房",-8,6.5,4,5,0.1],
-  ["家庭厅",-4,6.5,4,5,0.5],
-  ["健身房",-12,-2,4,4,0.8],
-  ["画室",-12,2,4,4,0.3],
-];
 const heat = group("温度"),
   air = group("新风"),
   power = group("电能"),
   transfer = group("电能 · 储能支路", power);
-for (const [name, x, z, w, d] of zoneData) {
+for (const [i, [name, x, z, w, d]] of zoneData.entries()) {
+  const level = i >= lowerCount ? 3.176 : 0;
   let mat = new T.MeshBasicMaterial({
     transparent: true,
     opacity: 0.48,
     depthWrite: false,
   });
-  let tile = box(x, 0.12, z, w - 0.08, 0.012, d - 0.08, mat, 0, heat);
+  let tile = box(x, level + 0.12, z, w - 0.08, 0.012, d - 0.08, mat, 0, heat);
   tile.castShadow = false;
   let light = new T.PointLight(0xffbb70, 0, 5);
-  light.position.set(x, 2.17, z);
+  light.position.set(x, level + 2.17, z);
   lights.push(light);
   scene.add(light);
 }
@@ -1351,13 +1208,16 @@ for (let x of [-11.4, -7, -4.68, -0.61, 2.65])
     ],
     0x11bbff,
   );
+for (const x of [-6.3, -3.5, -0.95, 3.05])
+  flow(air, [[x, 4.92, -3.72], [x, 4.7, -2.05], [x, 4.55, 0],
+    [x + 0.15, 4.47, 0.85], [x + 0.7, 4.36, 1.47]], 0x11bbff);
 const solarFlow = flow(
   power,
   [
-    [-8.5, 3.45, -2.5],
-    [0, 3.45, -2.5],
-    [5.9, 3.45, -2.5],
-    [6.5, 2.7, -2],
+    [-8.5, 6.64, -2.5],
+    [0, 6.64, -2.5],
+    [5.9, 6.64, -2.5],
+    [6.78, 6.42, -2.5], [6.78, 5.98, -2.5], [6.68, 2.7, -2],
     [6.54, 1.68, 0.23],
   ],
   0xffcb25,
@@ -1394,21 +1254,21 @@ let contact = new T.MeshBasicMaterial({
   depthWrite: false,
   opacity: 0.62,
 });
+people.addShadows(contact);
+part("庭院 · 环境投影");
 for (let [x, z, w, d, y] of [
   [-8.7,6.71,3,2.3,0.045], [-4.092,7.181,1.53,1.86,0.054],
-  [-5.375,7.34,1.8,3.2,0.054], [-3.7,1.98,3.36,2.74,0.029],
+  [-5.375,7.34,1.8,3.2,0.054], [-3.7,1.87,3.36,2.74,0.029],
   [-8.8,-2.49,2.5,3.21,0.029], [4.66,-1.975,3.4,2.96,0.059],
   [-8.59,2.5,1.33,1.15,0.029], [3.62,6.58,4.6,1.7,-0.245],
-  [7.03, 9.7, 3.6, 3.6, -0.246], [-15.33,-3.6,3.2,3.2,-0.246],
-  [0.62, 2.38, 0.95, 0.68, 0.029],
+  [-15.33,-3.6,3.2,3.2,-0.246],
   [2, 2.38, 1.9, 3, 0.07],
   [3.7, 1.402, 1.8, 1.65, 0.071],
-  [-4, 2.55, 39, 28, -0.94],
+  [-1, 2.55, 46, 29, -0.94],
   [-15.18, 2.1, 3, 3, -0.246],
   [-13.12,-2.24,1.6,2.7,0.05],
   [-13.17,1.61,1.5,1.56,0.029],
   [-12.08,1.67,0.87,0.87,0.029],
-  [7.27, 4.8, 3, 3, -0.245],
 ]) {
   let m = mesh(new T.PlaneGeometry(w, d), contact, x, y, z);
   m.rotation.x = -pi / 2;
@@ -1435,7 +1295,7 @@ const woodMap = new T.CanvasTexture(grain);
 woodMap.colorSpace = T.SRGBColorSpace;
 woodMap.wrapS = woodMap.wrapT = T.RepeatWrapping;
 woodMap.anisotropy = 4;
-for (const floor of ["橡木地板", "西翼 · 橡木地板", "南翼 · 橡木地板", "艺体翼 · 橡木地板"].map(
+for (const floor of ["橡木地板", "西翼 · 橡木地板", "南翼 · 橡木地板", "艺体翼 · 橡木地板", "二层 · 橡木拼板与洞石地坪"].map(
   (n) => scene.getObjectByName(n).children[0],
 )) {
   floor.material = solid.clone();
@@ -1492,6 +1352,16 @@ function highlight(group) {
 
 const icons = {
   House,
+  UsersRound,
+  Play,
+  Footprints,
+  SquareStack,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Piano,
+  MoveUpRight,
+  SunMedium,
   Gauge,
   ShieldCheck,
   Wind,
@@ -1515,15 +1385,55 @@ const panel = $("aside"),
 import { comfort, solarChart, energyAt } from "./analytics.js";
 import { createWalk } from "./walk.js";
 import { createRoutes } from "./routes.js";
-const walk = createWalk({ T, cam, orbit, scene, zoneData, canvas: r.domElement });
-const routes = createRoutes(T, cam, walk);
+let floor = 1, sceneFocus = "", follow = false, lens = 0;
+const walk = createWalk({
+  T, cam, orbit, scene, zoneData, canvas: r.domElement,
+  onFloor(n) {
+    floor = n;
+    if (view === 2) {
+      syncViewButtons();
+      if (!extended && (mode === 2 || mode === 4)) update();
+    }
+  },
+});
+import { createShowcase } from "./villa-showcase.js";
+const showcase = createShowcase({
+  people, music, cinema: upstairs.cinema, show, refresh,
+  respond() { switchMode(1); $("#call").click(); },
+  frameShot(shot, keepTime) {
+    const [, , projection, level, at, eye, aim, angle, , kind] = shot;
+    go(projection, false, level);
+    sceneFocus = kind || "tour";
+    lens = angle;
+    displayFloors();
+    follow = kind === "zhou";
+    const pos = [...eye], target = [...aim];
+    if (follow) {
+      target[0] = companion.position.x;
+      pos[0] = target[0] - 0.20;
+      pos[2] = 2.48;
+    }
+    document.body.classList.add("closeup");
+    framing();
+    focusAt(pos, target);
+    if (!keepTime) setTime(at);
+  },
+});
+const shift = V();
+const routes = createRoutes(T, cam, walk, {
+  shift,
+  showLevel(level) {
+    if (level === "split") go(4, false, 1);
+    else go(1, false, level === "upper" ? 2 : 1);
+  },
+});
 let metric = 0,
   manual = {};
 const presets = [
-  [16, 14, 12, 6, 9, 6, 8, 9, 14, 11, 14],
+  [16, 14, 12, 6, 9, 6, 8, 9, 14, 11, 14, 11, 8, 9, 10, 12, 16],
   zoneData.map(() => 0),
-  [3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 2, 2, 1, 0, 2, 1, 0, 0],
+  [3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1, 0],
+  [0, 0, 0, 2, 2, 1, 0, 2, 1, 0, 0, 0, 2, 1, 0, 2, 1],
 ];
 let mode = 0,
   view = 0,
@@ -1541,23 +1451,19 @@ let mode = 0,
   move,
   active = null;
 const views = [
-  [
-    [1.1, 23.6, 35.2],
-    [-4.25, 0.16, 3.38],
-  ],
-  [
-    [-4, 37.5, 2.501],
-    [-4, 0.32, 2.5],
-  ],
-  [
-    [0.79, 1.55, 3.67],
-    [-2.15, 1.04, 0.8],
-  ],
-  [
-    [9, 19, 36],
-    [-4, 0.72, 2.5],
-  ],
+  [[1.2, 22.3, 31.9], [-3.4, 0.55, 2.35]],
+  [[-3.9, 33.2, 2.501], [-3.9, 0.32, 2.5]],
+  [[0.79, 1.55, 3.67], [-2.15, 1.04, 0.8]],
+  [[14.45, 13.35, 36.7], [-1.7, 1.58, 2.48]],
+  [[10.1, 29.7, 39.6], [-2.5, 4.49, 0.36]],
 ];
+const upperViews = [
+  [[3.3, 18.55, 22.6], [-2.1, 3.84, 0.45]],
+  [[-2, 27, 0.601], [-2, 3.4, 0.6]],
+];
+const upperParts = [...upper.core, ...upper.balcony, ...upstairs.furniture, stairs.guard];
+const enclosed = [...upper.front, ...upper.roof, ...upstairs.overhead, arrayPV];
+const resting = new Map(upperParts.map(g => [g, g.position.clone()]));
 import { createFire } from "./fire.js";
 import { createWater } from "./water.js";
 import { createTwin } from "./twin.js";
@@ -1583,30 +1489,13 @@ function refresh() {
   dirty=true;
   r.shadowMap.needsUpdate=true;
 }
+import { frameViewport } from "./villa-camera.js";
 function framing() {
-  let a = innerWidth / innerHeight,
-    small = innerWidth <= 760,
-    open = !!panel.innerHTML;
-  cam.aspect = a;
-  const free = small ? innerWidth * 0.93 : innerWidth - (open ? 452 : 210);
-  const factor = Math.max(
-    1,
-    (innerHeight * (view === 1 ? 1.19 : 1.32)) / Math.max(free, 270),
-    small && open ? 2.08 : 1,
-  );
-  cam.fov =
-    view === 2
-      ? 70
-      : (2 * Math.atan(Math.tan((16 * pi) / 180) * factor) * 180) / pi;
-  cam.setViewOffset(
-    innerWidth,
-    innerHeight,
-    small ? 0 : open ? 106 : -28,
-    small ? innerHeight * (open ? 0.13 : -0.024) : 0,
-    innerWidth,
-    innerHeight,
-  );
-  cam.updateProjectionMatrix();
+  const pose = floor === 2 && view < 2 ? upperViews[view] : views[view];
+  frameViewport({
+    cam, view, floor, shift, pose, lens, focus: sceneFocus, panel,
+    pinned: extended || mode === 3 || !!alarm,
+  });
 }
 function resize() {
   r.setPixelRatio(
@@ -1617,6 +1506,7 @@ function resize() {
 }
 function quality() {
   eco = !eco;
+  if (eco) contactPass?.release();
   resize();
   r.shadowMap.type = eco ? T.BasicShadowMap : T.PCFShadowMap;
   sun.shadow.mapSize.setScalar(eco ? 1024 : 2048);
@@ -1633,47 +1523,85 @@ $("#status").style.cursor = "pointer";
 $("#status").title = "切换画质 / 性能模式 (Q) · 帧率 (F)";
 window.onresize = resize;
 resize();
-function go(i, instant = false) {
-  if (view === 2) walk.exit();
-  document.body.classList.toggle("closeup",extended && mode===4);
-  view = i;
-  if ((mode === 5 && (i === 3 || i === 2)) ||
-    (extended && (i === 2 || (mode <= 2 ? i === 3 : i !== 3)))) {
-    switchMode(0);
-    go(i);
-    return;
+function syncViewButtons() {
+  const selected = view === 3 ? "all" : view === 4 ? "split" : String(floor);
+  for (const b of document.querySelectorAll("#levels button")) {
+    const on = b.dataset.level === selected;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
   }
-
+  document.body.dataset.level = selected;
+  document.body.dataset.view = ["perspective", "plan", "walk", "exterior", "split"][view];
+  document.querySelectorAll("footer button[data-view]").forEach(b => {
+    const on = b.dataset.view === "labels" ? labels : b.dataset.view === "tour" ? mode === 7 : Number(b.dataset.view) === view;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
+function displayFloors() {
+  const close1 = view === 0 && !!sceneFocus && floor === 1;
+  const close2 = view === 0 && !!sceneFocus && floor === 2;
+  const intact = view === 3 || view === 2 || (close1 && sceneFocus === "tour"), split = view === 4;
+  const shown = intact || split || floor === 2;
+  shift.set(0, split ? 5.7 : 0, split ? -6.6 : 0);
+  for (const g of upperParts) {
+    g.visible = shown;
+    g.position.copy(resting.get(g)).add(shift);
+  }
+  for (const g of enclosed) g.visible = intact;
+  companion.visible = shown;
+  roof.visible = front.visible = intact || (!split && floor === 2);
+  partitions.lower.visible = front.visible || close1;
+  partitions.ceiling1.visible = view === 2 || close1;
+  partitions.upper.visible = partitions.ceiling2.visible = view === 2 || close2;
+  if (close2) for (const g of [...upper.front, ...upper.roof, ...upstairs.overhead]) g.visible = true;
+  for (const g of courtyard.facade) g.visible = roof.visible;
+  for (let i = 0; i < lights.length; i++) {
+    const above = i >= lowerCount;
+    const l = lights[i];
+    l.position.y = above ? 5.346 + shift.y : 2.17;
+    l.position.z = zoneData[i][2] + (above ? shift.z : 0);
+    l.visible = (!above || shown) && ((!extended && mode === 4) || hour >= 18 || hour <= 6);
+  }
+  refresh();
+}
+function go(i, instant = false, targetFloor = floor) {
+  if ((mode === 5 && (i === 3 || i === 2)) ||
+    (extended && (i === 2 || (mode <= 2 ? i >= 3 : i !== 3))) ||
+    ((mode === 1 || extended) && targetFloor !== 1) ||
+    (i === 4 && ![0, 5].includes(mode)) || (i === 3 && mode === 2 && !extended)) {
+    switchMode(0);
+  }
+  if (view === 2) walk.exit();
+  follow = false;
+  lens = 0;
+  sceneFocus = "";
+  document.body.classList.toggle("closeup", extended && mode === 4);
+  floor = targetFloor;
+  view = i;
   syncEnergy();
   beacon.visible = !!alarm && i !== 3;
-  roof.visible = front.visible = i === 3 || i === 2;
-  r.shadowMap.needsUpdate = true;
-  const [pos, target] = views[i].map((a) => V(...a));
+  displayFloors();
+  const choice = floor === 2 && i < 2 ? upperViews[i] : views[i];
+  const [pos, target] = choice.map(a => V(...a));
   if (i === 2) {
     move = null;
-    walk.enter();
+    walk.enter(floor);
   } else if (instant) {
     cam.position.copy(pos);
     orbit.target.copy(target);
     move = null;
-  } else
-    move = {
-      start: performance.now(),
-      from: cam.position.clone(),
-      to: pos,
-      old: orbit.target.clone(),
-      target,
-    };
-  if (extended && i===3) overview();
-  if (extended && mode===1 && i===1) focusAt([-3.8,32,1.601],[-3.8,0,1.6]);
-  if (extended && mode===2 && i===1) focusAt([-2,32,2.501],[-2,0,2.50]);
+  } else focusAt(pos.toArray(), target.toArray());
+  if (extended && i === 3) overview();
+  if (extended && mode === 1 && i === 1) focusAt([-3.8,32,1.601],[-3.8,0,1.6]);
+  if (extended && mode === 2 && i === 1) focusAt([-2,32,2.501],[-2,0,2.50]);
+  if (mode === 3 && !extended && i === 3) focusAt([12.1, 22.7, 24.8], [-1.6, 2.9, 0.9]);
   framing();
-  document
-    .querySelectorAll("footer button")
-    .forEach((b, k) => b.classList.toggle("on", k === 4 ? labels : k === i));
-  tags();
+  syncViewButtons();
+  if (!extended && (mode === 2 || mode === 4)) update();
+  else tags();
 }
-orbit.addEventListener("start", () => (move = null));
+orbit.addEventListener("start", () => { move = null; follow = false; showcase.pause(); });
 function menu(sel, items, fn) {
   items.forEach(([ic, name], i) => {
     let b = document.createElement("button");
@@ -1691,26 +1619,40 @@ menu(
     ["Leaf", "绿色"],
     ["Lightbulb", "智慧"],
     ["Route", "动线"],
+    ["UsersRound", "人物"],
   ],
   (i) => switchMode(i),
 );
-menu(
-  "footer",
-  [
-    ["Axis3d", "全景"],
-    ["Scan", "俯视"],
-    ["Armchair", "漫游"],
-    ["Layers", "外观"],
-    ["Tags", "标注"],
-  ],
-  (i) => {
-    if (i === 4) {
-      labels = !labels;
-      tags();
-      $("footer").lastChild.classList.toggle("on", labels);
-    } else go(i);
-  },
-);
+const viewTools = [
+  ["Axis3d", "透视", "0"], ["Scan", "俯视", "1"],
+  ["Footprints", "漫游", "2"], ["Tags", "标注", "labels"],
+  ["Play", "导览", "tour"],
+];
+menu("footer", viewTools, i => {
+  if (i === 3) {
+    labels = !labels;
+    tags();
+    return;
+  }
+  if (i === 4) return switchMode(7);
+  userView(i, view === 3 || view === 4 ? 1 : floor);
+});
+document.querySelectorAll("footer button").forEach((b, i) => {
+  b.dataset.view = viewTools[i][2];
+  b.id = "view-" + b.dataset.view;
+});
+function userView(i, n) {
+  if (mode >= 5 || (!mode && panel.innerHTML)) switchMode(0);
+  if (mode === 3 && !extended && i !== 3) switchMode(0);
+  go(i, false, n);
+}
+for (const b of document.querySelectorAll("#levels button")) {
+  b.onclick = () => {
+    const dir = b.dataset.level;
+    if (dir === "all" || dir === "split") userView(dir === "all" ? 3 : 4, 1);
+    else userView(view < 3 ? view : 0, Number(dir));
+  };
+}
 $("#logo").innerHTML = icon("House");
 $(".clock i").outerHTML = icon("Sun");
 $("#test").innerHTML = icon("Gauge");
@@ -1722,6 +1664,8 @@ $("#full").onclick = () =>
     : document.documentElement.requestFullscreen();
 $("#reset").onclick = () => {
   labels = vent = pv = true;
+  people.reset();
+  floor = 1;
   temp = 24;
   load = 2.4;
   battery = false;
@@ -1736,6 +1680,7 @@ function setTime(h) {
   const a = ((hour - 6) * pi) / 12,
     k = Math.max(0, Math.sin(a));
   atmosphere.uniforms.day.value = Math.sqrt(k);
+  courtyard.tick(atmosphere.uniforms.day.value);
   led.color.set(!extended && mode === 4 && smart === 1 ? 0x717572 : 0x39efa0);
   sun.position.set(-17 * Math.cos(a), 2 + 18 * k, 8);
   sun.intensity = 2.05 * k;
@@ -1749,11 +1694,14 @@ function setTime(h) {
     $("header").style.color =
       k > 0.1 ? "" : "white";
   $(".clock").style.color = "#203d39";
+  if (mode !== 7) upstairs.cinema.setPlaying(!extended && mode === 4 && smart === 2);
   tv.emissive.set(!extended && mode === 4 && smart === 2 ? 0x508bde : 0);
   lights.forEach(
     (l, i) => {
-      l.visible = mode===4 && !extended;
-      l.intensity = l.visible ? (manual[i] ?? presets[smart][i]) : 0;
+      const controlled = mode === 4 && !extended;
+      l.visible = (i < lowerCount || companion.visible) && (controlled || h >= 18 || h <= 6);
+      l.intensity = controlled ? (manual[i] ?? presets[smart][i]) :
+        (h >= 18 || h <= 6 ? presets[0][i] * 0.72 : 0);
       l.color.set([0xffda9d,0xffda9d,0xffaa63,0xff9942][smart]);
     },
   );
@@ -1792,10 +1740,19 @@ function show(title, body) {
 }
 function residentView() {
   if (view !== 0) go(0);
+  sceneFocus = "lin";
+  lens = 34;
+  framing();
   focusAt([0.12, 2.5, 6.52], [0.84, 0.95, 2.38]);
   document.body.classList.add("closeup");
 }
 function switchMode(i,extra=false) {
+  showcase.close();
+  follow = false;
+  floor = 1;
+  sceneFocus = "";
+  lens = 0;
+  document.body.dataset.mode = String(i);
   if(lab){
     actors.splice(actors.indexOf(lab.root),1);
     lab.dispose();
@@ -1894,12 +1851,18 @@ function switchMode(i,extra=false) {
   if (i === 5) {
     show(
       "户型 · 生活动线",
-      '<p>三卧室 · 双起居空间 · 独立书房<br>主楼 128 m² · 南翼 40 m² · 艺体翼 32 m²</p><div id="choices"></div>预计步行距离<br><b id="routeLength"></b><p id="routeTip"></p><small>按 4 cm 网格绕开家具，模拟通行半径 20 cm。距离为平面估算。</small>',
+      '<p>一层 200 m² · 二层 128 m² · 共 12 条动线</p><div id="choices"></div>预计步行距离<br><b id="routeLength"></b><p id="routeTip"></p><small>按 4 cm 网格绕开家具，模拟通行半径 20 cm。跨层按楼梯实际高差计入路程。</small>',
     );
-    routes.mount();
   }
-  go(i === 3 ? 3 : (i === 5 || i === 2) ? 1 : 0, !cam.position.length());
+  if (i === 6 || i === 7) {
+    setTime(11);
+    if (i === 6) showcase.peoplePanel();
+    else showcase.tour();
+    return;
+  }
+  go(i === 3 || i === 0 ? 3 : (i === 5 || i === 2) ? 1 : 0, !cam.position.length());
   setTime(i === 4 ? 20 : 10);
+  if (i === 5) routes.mount();
 }
 function updateLights() {
   setTime(hour);
@@ -1949,7 +1912,7 @@ function update() {
   }
   if (mode === 2) {
     result.textContent = temp + " °C";
-    const c = comfort(metric, hour, temp, vent);
+    const c = comfort(metric, hour, temp, vent, floor);
     $("#metrics").innerHTML = c.html;
     $("#metrics")
       .querySelectorAll("button")
@@ -1960,7 +1923,14 @@ function update() {
             update();
           }),
       );
-    heat.children.forEach((m, i) => m.material.color.set(c.colors[i]));
+    const start = floor === 2 ? lowerCount : 0;
+    heat.children.forEach((m, i) => {
+      m.visible = (i >= lowerCount) === (floor === 2);
+      if (m.visible) m.material.color.set(c.colors[i - start]);
+    });
+    for (const stream of flows) if (stream.parent === air) {
+      stream.dots.visible = stream.trail.visible = (stream.path.points[0].y > 3) === (floor === 2);
+    }
     note.textContent = c.summary;
     $("#fan").textContent = vent ? "关闭新风" : "开启新风";
   }
@@ -2011,16 +1981,17 @@ function update() {
 }
 function tags() {
   dirty = true;
-  const vals = mode === 2 ? comfort(metric, hour, temp, vent).labels : [];
-  let data = zoneData.map(([n, x, z], i) => [
+  const vals = mode === 2 ? comfort(metric, hour, temp, vent, floor).labels : [];
+  let data = roomsAt(floor).map(([n, x, z], i) => [
     n + (mode === 2 ? "\n" + vals[i] : ""),
     x,
-    1.7,
+    1.7 + (floor === 2 ? 3.176 : 0),
     z,
   ]);
+  if (view === 4) data = [["二层 · 128 m²", -10, 10.8, -5.7], ["一层 · 200 m²", -13.9, 2.4, 0]];
   if (view === 3)
-    data = [
-      ["屋顶光伏", -2, 3.6, 0],
+    data = mode !== 3 ? [] : [
+      ["屋顶光伏", -2, 6.72, 0],
       [mode === 3 && battery ? "储能 " + energyAt(hour, load, pv, battery).soc.toFixed(0) + "%" : "储能电池", 6.4, 1.2, 3.3],
     ];
   if (mode === 1 && view !== 3)
@@ -2030,9 +2001,9 @@ function tags() {
     ];
   if(extended) data = mode===3 ?
     [["南翼集水沟",-1.63,3.22,6.4],["过滤器",-1.56,1.16,8.93],["蓄水池",3.45,-0.24,10.72],["喷灌",-5.5,0.45,10.14]] : [];
-  if (view === 2 || !labels || mode===5) data = [];
-  const tagsButton = $("footer").lastChild;
-  tagsButton.disabled = mode===5 || (extended && mode!==3) || view===2;
+  if (view === 2 || !labels || mode >= 5) data = [];
+  const tagsButton = $("#view-labels");
+  tagsButton.disabled = mode >= 5 || (extended && mode !== 3) || view === 2;
   tagsButton.classList.toggle("on", labels && !tagsButton.disabled);
   $("#tags").innerHTML = "";
   rooms = data.map(([n, x, y, z]) => {
@@ -2060,7 +2031,8 @@ function tags() {
       }
     };
     el.onclick = () => {
-      if (n === "呼救按钮") $("#call").click();
+      if (view === 4) userView(0, n.startsWith("二层") ? 2 : 1);
+      else if (n === "呼救按钮") $("#call").click();
       else if (n.startsWith("储能")) focusAt([12.7, 3.7, 4.2], [6.43, 1.31, 1.91]);
       else if (mode === 1) residentView();
       else {
@@ -2105,10 +2077,36 @@ r.domElement.addEventListener("pointerup", (e) => {
           g.visible && g.isGroup && ![air, heat, power, beacon].includes(g),
       ),
     )
-    .find((h) => h.object.material !== contact);
+    .find((h) => {
+      if (h.object.material === contact) return false;
+      for (let child = h.object; child; child = child.parent) if (!child.visible) return false;
+      return true;
+    });
   if (!hit) return;
   let g = hit.object;
   while (g.parent !== scene) g = g.parent;
+  if (hit.object === upstairs.piano.keys && hit.instanceId !== undefined) {
+    showcase.sound(hit.instanceId + 21);
+    return;
+  }
+  if (g === person || g === companion) {
+    if (mode === 1 || mode === 6) people.greet(g === person ? "lin" : "zhou");
+    else {
+      switchMode(6);
+      if (g === companion) showcase.peoplePanel("zhou");
+    }
+    return;
+  }
+  if (g.name.includes("三角钢琴") && (mode === 0 || mode === 7)) {
+    switchMode(7);
+    showcase.tour(6, false, true);
+    return;
+  }
+  if (hit.object === upstairs.cinema.screen && mode !== 4) {
+    if ($("#screen-power")) $("#screen-power").click();
+    else { switchMode(7); showcase.tour(7); }
+    return;
+  }
   if (g.name === "一键呼救器") {
     if (mode !== 1) switchMode(1);
     if (!alarm) $("#call").click();
@@ -2123,7 +2121,7 @@ r.domElement.addEventListener("pointerup", (e) => {
           (mode === 4
             ? ["24 °C", "待机", "25 °C", "26 °C"][smart]
             : temp + " °C")
-        : g === roof
+        : g === arrayPV
           ? "21 组组件 · 峰值功率 8.4 kW"
           : g.name.includes("影音")
             ? !extended && mode === 4 && smart === 2
@@ -2172,17 +2170,22 @@ const cacheMat = new T.ShaderMaterial({
 const screen = new T.Mesh(new T.PlaneGeometry(2, 2), cacheMat);
 screen.frustumCulled = false;
 backdrop.add(screen);
-const actors = [person, beacon, air, power];
+const actors = [person, companion, beacon, air, power, eastCourt.water];
 const cachedMatrix = new T.Matrix4(),
   pvMatrix = new T.Matrix4();
 // 已知动态物体的最大活动范围，裁掉未变化的屏幕区域。
-const residentBounds = new T.Box3(V(-0.08, -0.1, 1.72), V(1.38, 2.18, 3.07));
+const residentBounds = new T.Box3(V(-0.15, -0.1, 1.61), V(1.54, 2.25, 3.17));
+const companionBounds = new T.Box3(V(-8.75, 3.19, 0.09), V(4.33, 5.49, 1.82));
+const poolBounds = new T.Box3(V(9.19, -0.24, -2.01), V(12.81, -0.21, 8.01));
 const airBounds = new T.Box3(V(-12.2, -0.1, -4.7), V(3, 2.18, 5));
 const clipBounds = new T.Box3();
 let dirty = true;
+import { createContactPass } from "./villa-render.js";
+const contactPass = createContactPass(r, scene, cam);
 function draw() {
   if (!eco) {
-    r.render(scene, cam);
+    if (contactPass) contactPass.draw(view === 2 || cam.position.distanceToSquared(orbit.target) < 49);
+    else r.render(scene, cam);
     return;
   }
   pvMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
@@ -2206,7 +2209,12 @@ function draw() {
   // 镜头和背景静止时仅刷新角色附近像素。
   if (!repaint && !lab && !power.visible && !beacon.visible) {
     const region = air.visible ? airBounds : residentBounds;
-    const bounds = clipBounds.copy(region).applyMatrix4(pvMatrix);
+    const bounds = clipBounds.copy(region).union(poolBounds);
+    if (companion.visible) {
+      bounds.union(companionBounds);
+      if (shift.y) bounds.union(companionBounds.clone().translate(shift));
+    }
+    bounds.applyMatrix4(pvMatrix);
     if (bounds.min.z > 0 && bounds.max.z < 1) {
       const x0 = Math.max(0, ((bounds.min.x + 1) * innerWidth) / 2 - 4),
         y0 = Math.max(0, ((bounds.min.y + 1) * innerHeight) / 2 - 4);
@@ -2272,6 +2280,12 @@ const bench = benchmark({
 let debug = false;
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || $("#benchmark").open) return;
+  if (showcase.keys(e)) return;
+  if (e.key === "Escape") {
+    if (view === 2) userView(0, floor);
+    else if (mode || panel.innerHTML) switchMode(0);
+    return;
+  }
   if (e.key.toLowerCase() === "b") bench.open();
   if (e.key.toLowerCase() === "q") quality();
   if (e.key.toLowerCase() === "f") {
@@ -2286,6 +2300,18 @@ const flowMatrix = new T.Matrix4(), flowPoint = V();
 function frame(now) {
   bench.before();
   let t = now / 1000;
+  showcase.tick(now);
+  people.tick(t, cam, eco, alarm, shift);
+  if (follow) {
+    if (move) {
+      move.to.x = companion.position.x - 0.2;
+      move.target.x = companion.position.x;
+    } else {
+      const dx = companion.position.x - orbit.target.x;
+      cam.position.x += dx;
+      orbit.target.x += dx;
+    }
+  }
   if (move) {
     let k = T.MathUtils.clamp((now - move.start) / 700, 0, 1);
     k = k * k * (3 - 2 * k);
@@ -2327,8 +2353,9 @@ function frame(now) {
     dots.instanceMatrix.needsUpdate = true;
   }
   lab?.tick(t);
-  updatePersonDetail();
-  person.userData.animate(t);
+  eastCourt.tick(t, atmosphere.uniforms.day.value);
+  music.tick();
+  if (music.playing || $("#play-piano")) dirty = true;
   draw();
   bench.after();
   count++;

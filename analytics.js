@@ -1,18 +1,5 @@
-// 分区顺序与 main.js 的 zoneData 一致。下方参数是教学模拟值，并非实测数据。
-// 名称、室温偏移 °C、基础相对湿度 %、本区扬尘系数、厨房扩散系数。
-const rooms = [
-  ["客厅",    1, 51,  7, 12],
-  ["餐厅",  0.2, 52, 12, 16],
-  ["厨房",  2.5, 57, 58, 14],
-  ["卫浴",   -1, 64,  4,  3],
-  ["主卧", -0.3, 54,  3,  2],
-  ["次卧", -0.1, 53,  4,  3],
-  ["书房",  0.6, 49,  6,  4],
-  ["长辈房", 0.1, 52,  4,  2],
-  ["家庭厅", 0.5, 50,  9,  5],
-  ["健身房", 0.8, 54, 14,  3],
-  ["画室",  0.3, 49,  8,  2],
-];
+import { roomsAt, lowerCount } from "./villa-plan.js";
+
 export const PV_PEAK = 21 * 0.4; // kW
 const metrics = [
   ["温度", "°C", 18, 30],
@@ -41,6 +28,12 @@ function usage(hour) {
     0.09 + 0.67 * peak(9, 1.4) + 0.71 * peak(16, 1.4) + 0.42 * peak(20, 1.4),
     0.04 + 0.94 * peak(7, 0.75) + 0.86 * peak(19.5, 1),
     0.06 + 0.62 * peak(10.5, 1.2) + 0.89 * peak(15, 1.4),
+    0.04 + 0.84 * peak(20, 1.6) + 0.25 * peak(14, 2),
+    0.06 + 0.61 * peak(7, 1.2) + 0.81 * peak(21, 1.2),
+    0.04 + 0.89 * peak(5.5, 2) + 0.57 * peak(22.5, 1.7),
+    0.06 + 0.36 * peak(9, 1.1) + 0.78 * peak(15.5, 1.6),
+    0.09 + 0.45 * meals() + 0.31 * peak(17, 1.7),
+    0.08 + 0.47 * peak(10, 1.4) + 0.76 * peak(18, 1.6),
   ].map((v) => clamp(v, 0, 1));
 }
 
@@ -65,11 +58,13 @@ function ramp(v, lo, hi) {
   );
 }
 
-export function comfort(metric, hour, temp, vent) {
+export function comfort(metric, hour, temp, vent, floor = 1) {
+  const rooms = roomsAt(floor);
   const [title, unit, lo, hi] = metrics[metric];
-  const traffic = usage(hour);
+  const activity = usage(hour);
+  const traffic = activity.slice(floor === 2 ? lowerCount : 0);
   const daylight = sun(hour);
-  const values = rooms.map(([, offset, humidity, dust, cooking], i) => {
+  const values = rooms.map(([name, , , , , offset, humidity, dust, cooking], i) => {
     const localTemp =
       temp + offset + 1.7 * daylight - (vent ? 1.2 : 0);
     // 简化模型：卫浴和烹饪增加水汽，厨房颗粒物随备餐活动上升，新风稀释污染。
@@ -79,7 +74,7 @@ export function comfort(metric, hour, temp, vent) {
       case 1:
         return clamp(
           humidity +
-            traffic[i] * (i === 3 ? 16 : 7) -
+            traffic[i] * (name.includes("卫浴") ? 16 : 7) -
             0.95 * (localTemp - 24) -
             (vent ? 6 : 0),
           0,
@@ -87,7 +82,7 @@ export function comfort(metric, hour, temp, vent) {
         );
       case 2:
         return (
-          (9 + dust * traffic[i] + cooking * traffic[2]) *
+          (9 + dust * traffic[i] + cooking * activity[2]) *
           (vent ? 0.48 : 1)
         );
       case 3:
@@ -100,7 +95,7 @@ export function comfort(metric, hour, temp, vent) {
   const summary =
     (metric === 3
       ? "最活跃 · " + rooms[highest][0] + " " + labels[highest]
-      : "十一区均值 " + fmt(values.reduce((a, b) => a + b, 0) / values.length)) +
+      : (floor === 2 ? "六区均值 " : "十一区均值 ") + fmt(values.reduce((a, b) => a + b, 0) / values.length)) +
     "　新风 " +
     (vent ? "120" : "0") +
     " m³/h";

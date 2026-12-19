@@ -1,44 +1,77 @@
 // 室内漫游。投影静态三角形的外包矩形，生成每格 4 cm 的平面占用图。
 // 碰撞和导览共用同一张图，家具调整位置后无需手工同步碰撞盒。
+import { stair } from "./villa-stairs.js";
+
 const west = -14, north = -4, width = 20, depth = 13, scale = 25;
 const w = width * scale, h = depth * scale;
 const px = (x) => Math.floor((x - west) * scale);
 const py = (z) => Math.floor((z - north) * scale);
-const inside = (x, z) =>
-  x > west && x < west + width && z > north && z < north + depth &&
-  (z < 4 || (x >= -10 && x < -2));
+const levels = [0, stair.first, stair.second], eye = 1.57 - levels[1];
+const { bottom, top, center, count } = stair, halfWidth = stair.depth / 2;
+const landing = [null, [bottom + 0.4, center], [top - 0.55, center]];
+const progress = x => Math.max(0, Math.min(1, (bottom - x) / (bottom - top)));
+const elevation = t => levels[1] + (levels[2] - levels[1]) * t;
+// 两端各延伸 30 cm，衔接占用图中为行人半径预留的空隙。两侧留出扶手宽度。
+const inLane = (x, z) => x >= top - 0.3 && x <= bottom + 0.3 &&
+  Math.abs(z - center) <= halfWidth - 0.295;
+const stairFloor = x => progress(x) < 0.5 ? 1 : 2;
+const onStairs = (x, z, floor) => inLane(x, z) && stairFloor(x) === floor;
 
-export function makePlan(T, scene, bitmap = document.createElement("canvas")) {
+export function makePlan(T, scene, bitmap = document.createElement("canvas"), floor = 1) {
+  const upper = floor === 2;
+  const inside = (x, z) =>
+    x > (upper ? -10 : west) && x < west + width && z > north &&
+    (z < 4 || (upper ? x >= 0 && z < 5.8 : x >= -10 && x < -2 && z < 9));
+  const offset = levels[floor] - levels[1];
   const raw = new Uint8Array(w * h);
   const abc = Array.from({ length: 3 }, () => new T.Vector3());
+  function project({ index, attributes: { position } }, matrix) {
+    const size = index ? index.count : position.count;
+    for (let i = 0; i < size; i += 3) {
+      for (let j = 0; j < 3; j++)
+        abc[j]
+          .fromBufferAttribute(position, index ? index.getX(i + j) : i + j)
+          .applyMatrix4(matrix);
+      const [a, b, c] = abc;
+      if (Math.max(a.y, b.y, c.y) < offset + 0.17 ||
+          Math.min(a.y, b.y, c.y) > offset + 1.75)
+        continue;
+      const x0 = Math.max(0, px(Math.min(a.x, b.x, c.x))),
+        x1 = Math.min(w - 1, px(Math.max(a.x, b.x, c.x)));
+      const y0 = Math.max(0, py(Math.min(a.z, b.z, c.z))),
+        y1 = Math.min(h - 1, py(Math.max(a.z, b.z, c.z)));
+      if (x0 > x1) continue;
+      for (let y = y0; y <= y1; y++) raw.fill(1, w * y + x0, w * y + x1 + 1);
+    }
+  }
+  const instance = new T.Matrix4();
   scene.updateMatrixWorld(true);
   for (const group of scene.children) {
+    if (/^(住户|居民)/.test(group.name)) {
+      // 客厅住户固定站立，按足迹占位，手势和网格细节不影响路径。书廊行人持续移动。
+      const { x, y, z } = group.position;
+      if (!upper && y < 1) {
+        const radius = 0.22;
+        for (let v = Math.max(0, py(z - radius)); v <= Math.min(h - 1, py(z + radius)); v++)
+          for (let u = Math.max(0, px(x - radius)); u <= Math.min(w - 1, px(x + radius)); u++)
+            if (Math.hypot((u + 0.5) / scale + west - x, (v + 0.5) / scale + north - z) <= radius)
+              raw[v * w + u] = 1;
+      }
+      continue;
+    }
     if (
       !group.isGroup ||
-      /^(庭院|屋顶|定位|温度|新风|电能|露台|热图|路径|演练)/.test(group.name)
+      /^(庭院|屋顶|定位|温度|新风|电能|露台|热图|路径|演练|楼梯 · )/.test(group.name) ||
+      (!upper && group.name.startsWith("二层 · "))
     )
       continue;
     group.traverse((mesh) => {
       if (!mesh.isMesh || !mesh.geometry.attributes.position) return;
-      const {
-        index,
-        attributes: { position },
-      } = mesh.geometry;
-      const count = index ? index.count : position.count;
-      for (let i = 0; i < count; i += 3) {
-        for (let j = 0; j < 3; j++)
-          abc[j]
-            .fromBufferAttribute(position, index ? index.getX(i + j) : i + j)
-            .applyMatrix4(mesh.matrixWorld);
-        const [a, b, c] = abc;
-        if (Math.max(a.y, b.y, c.y) < 0.17 || Math.min(a.y, b.y, c.y) > 1.75)
-          continue;
-        const x0 = Math.max(0, px(Math.min(a.x, b.x, c.x))),
-          x1 = Math.min(w - 1, px(Math.max(a.x, b.x, c.x)));
-        const y0 = Math.max(0, py(Math.min(a.z, b.z, c.z))),
-          y1 = Math.min(h - 1, py(Math.max(a.z, b.z, c.z)));
-        if (x0 > x1) continue;
-        for (let y = y0; y <= y1; y++) raw.fill(1, w * y + x0, w * y + x1 + 1);
+      if (!mesh.isInstancedMesh) return project(mesh.geometry, mesh.matrixWorld);
+      // 钢琴键等共享网格需要逐实例变换，不能在局部原点投影一个虚假的障碍物。
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, instance);
+        project(mesh.geometry, instance.premultiply(mesh.matrixWorld));
       }
     });
   }
@@ -48,20 +81,25 @@ export function makePlan(T, scene, bitmap = document.createElement("canvas")) {
   ctx.fillStyle = "#f4f7f2";
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = "#859e94";
-  const wingStart = px(-10), wingEnd = px(-2), cutY = py(4);
+  // 平面路径不能穿越楼梯井。跨层路径由两段平面路径和中间的梯段组成。
+  for (let y = py(center - halfWidth); y <= py(center + halfWidth); y++)
+    raw.fill(1, y * w + px(top), y * w + px(bottom) + 1);
+  const wingStart = px(upper ? 0 : -10), wingEnd = px(upper ? 6 : -2), cutY = py(4);
+  const left = upper ? px(-10) : 0, end = upper ? py(5.8) : h;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      if (y >= cutY && (x < wingStart || x >= wingEnd)) {
-        // 南翼两侧为室外庭院，不能作为跨房间的捷径。
+      if (x < left || y >= end || (y >= cutY && (x < wingStart || x >= wingEnd))) {
         raw[i] = 1;
         continue;
       }
-      if (x === 0 || x === w - 1 || y === 0 || y === h - 1) raw[i] = 1;
+      if (x === left || x === w - 1 || y === 0 || y === end - 1) raw[i] = 1;
       if (raw[i]) ctx.fillRect(x, y, 1, 1);
     }
   ctx.clearRect(0, cutY, wingStart, h - cutY);
   ctx.clearRect(wingEnd, cutY, w - wingEnd, h - cutY);
+  ctx.clearRect(0, 0, left, h);
+  ctx.clearRect(0, end, w, h - end);
 
   // 每行双向扫描到障碍的横向距离，再跨行取欧氏距离的最小值。
   // 只存 1 m 范围内的净空，用于不同半径的通行、转弯和临时绕障。
@@ -217,7 +255,61 @@ export function makePlan(T, scene, bitmap = document.createElement("canvas")) {
   return { bitmap, px, py, clear, closest, route, clearance, inside };
 }
 
-export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
+// 单层坐标保持 [x,z]。跨层端点附加楼层号 [x,z,floor]，返回世界坐标 [x,y,z]。
+export function createNavigation(T, scene, canvas) {
+  // 在拆层展示和人物动画启动前记录原始户型，避免首次漫游时把错层偏移写入碰撞图。
+  const plans = [null, makePlan(T, scene, canvas?.()), makePlan(T, scene, canvas?.(), 2)];
+  const plan = (floor = 1) => plans[floor];
+  const route = (a, b, options) => plan(options?.floor).route(a, b, options);
+  const clearance = (x, z, floor) => plan(floor).clearance(x, z);
+  function route3D([ax, az, from = 1], [bx, bz, to = 1], options = {}) {
+    if (![from, to].every(n => n === 1 || n === 2)) return [];
+    const flat = (a, b, floor) => plan(floor).route(a, b, options)
+      .filter(([x, z], i, p) => !i || Math.hypot(x - p[i - 1][0], z - p[i - 1][1]) > 1e-6)
+      .map(([x, z]) => [x, levels[floor], z]);
+    if (from === to) return flat([ax, az], [bx, bz], from);
+    // 楼梯口是固定连接点；一端被堵时不能挪到邻近房间再接一条穿墙线。
+    const { radius = 0.2, avoid = [] } = options;
+    if (radius > halfWidth - 0.095 || [1, 2].some(n =>
+      clearance(...landing[n], n) <= Math.max(0.2, radius) + 1e-5)) return [];
+    if (avoid.some(([x, z, r]) =>
+      Math.hypot(x - Math.max(landing[2][0], Math.min(landing[1][0], x)), z - center)
+        <= r + radius)) return [];
+    const start = flat([ax, az], landing[from], from);
+    const finish = flat(landing[to], [bx, bz], to);
+    if (!start.length || !finish.length) return [];
+    for (let i = 0; i <= count; i++) {
+      const t = (from === 1 ? i : count - i) / count;
+      start.push([bottom + (top - bottom) * t, elevation(t), center]);
+    }
+    return start.concat(finish);
+  }
+  function move(p, floor, dx, dz) {
+    // 按小步长逐轴推进，允许沿墙滑动。只有梯道内部允许连续改变楼层。
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.025));
+    for (let i = 0; i < steps; i++) {
+      const x = p.x + dx / steps, z = p.z + dz / steps;
+      const side = plan(floor);
+      if (onStairs(x, p.z, floor) || (onStairs(p.x, p.z, floor) && inLane(x, p.z))) {
+        p.x = x;
+        floor = stairFloor(x);
+      } else if (side.clear(x, p.z)) p.x = x;
+      else if (side.clear(p.x, z) && side.clear(x, z)) {
+        // 在拐角先沿 z 轴能通过时，避免每步先试 x 轴导致偏离可行路线。
+        p.z = z;
+        p.x = x;
+      }
+      if (onStairs(p.x, z, floor) || plan(floor).clear(p.x, z))
+        p.z = z;
+    }
+    p.y = eye + (onStairs(p.x, p.z, floor) ? elevation(progress(p.x)) : levels[floor]);
+    return floor;
+  }
+  return { plan, route, clearance, route3D, move };
+}
+
+export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [], onFloor = () => {} }) {
+  const { plan, route, clearance, route3D, move } = createNavigation(T, scene);
   const stops = [
     ["客厅", 2.72, 0.58, 5.3, 2.25, -0.27],
     ["餐厅", -1.24, 1.35, -3.65, 2.1, -0.34],
@@ -230,8 +322,21 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
     ["家庭厅", -2.92, 4.65, -4.44, 7.33, -0.25],
     ["健身房", -11.31, -0.89, -13.1, -2.48, -0.31],
     ["画室", -11.08, 2.46, -13.11, 1.6, -0.22],
+    ["影音室", -7.03, -0.74, -9.74, -2.08, -0.17],
+    ["水疗卫浴", -3.49, -0.53, -3.77, -3.18, -0.34],
+    ["客卧", -1.08, -0.68, 0.56, -2.97, -0.34],
+    ["茶室", 2.85, -0.56, 4.31, -2.55, -0.37],
+    ["楼梯书廊", -5.35, 1.43, -3.12, 3.62, -0.25],
+    ["起居琴厅", 2.09, 1.56, 4.32, 2.79, -0.32],
+    ["阳台", 1.5, 4.95, 3.7, 5.95, -0.17],
+    ["一层楼梯口", ...landing[1], top, center, 0.07],
+    ["二层楼梯口", ...landing[2], bottom, center, -0.62],
   ];
   const shortcuts = "1234567890-";
+  const stopFloor = i => i < 11 || i === 18 ? 1 : 2;
+  const options = n => stops.map(([name], i) =>
+    stopFloor(i) === n ? '<option value="' + i + '">' +
+      (shortcuts[i] ? shortcuts[i] + "　" : "") + name + "</option>" : "").join("");
   const ui = document.createElement("div");
   ui.id = "walk-ui";
   ui.innerHTML = `<style>
@@ -239,32 +344,52 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
   .walking #walk-ui{display:block}
   #locator,#pad{position:fixed;bottom:16px;z-index:3;box-shadow:0 5px 20px #0d2f2524;background:#fffffff2;border-radius:14px}
   #locator{left:3%;width:190px;padding:9px}
+  #locator .floors{display:flex;gap:3px}
+  #locator button{font-size:12px;font-weight:600;padding:6px 7px;flex:1;border-radius:8px;background:#e8f1ec}
+  #locator button[aria-pressed=true]{background:#126551;color:white}
+  #locator #walk-stairs{background:#f9ebd3;color:#88511a;flex:2}
   #locator canvas{cursor:crosshair;width:100%;height:auto;border-radius:5px}
-  #locator select{color:#194b42;background:#fff0;border:0;width:100%;font-family:inherit;font-weight:600;font-size:13px;cursor:pointer;padding:3px 0}
+  #locator select{color:#194b42;background:#fff0;border:0;width:100%;font-family:inherit;font-weight:600;font-size:13px;cursor:pointer;padding:6px 0}
   #locator small{display:block;color:#4d6963;font-size:11px;text-align:center;margin-top:5px}
-  #pad{display:none;left:calc(3% + 173px);grid-template-columns:repeat(3,36px);gap:3px;padding:5px}
+  #pad{display:none;left:calc(3% + 200px);grid-template-columns:repeat(3,36px);gap:3px;padding:5px}
   #pad button{touch-action:none;height:36px;padding:0;background:#e4f0e9;color:#195346;border-radius:9px;font-size:18px}
   #pad button:active{background:#196955;color:white}
   #pad button:first-child{grid-column:2}
   #pad button:nth-child(2){grid-column:1}
-  @media(max-height:845px),(max-width:970px){#locator{width:144px;bottom:8px}#locator small{display:none}}
-  @media(max-height:730px),(max-width:970px){#locator canvas{display:none}#locator{width:107px}}
-  @media(pointer:coarse){#pad{display:grid;left:3%;bottom:99px}#locator{bottom:10px;width:115px}#locator canvas,#locator small{display:none}}
-  @media(max-width:760px){#pad{left:auto;right:3%}}
+  @media(pointer:coarse){#pad{display:grid}}
+  @media(max-height:950px),(max-width:1190px){
+    #locator{left:calc(3% + 86px);width:148px;padding:7px}
+    #locator small{display:none}#pad{left:calc(3% + 242px)}
+  }
+  @media(max-width:1100px),(pointer:coarse) and (max-width:1360px){#locator,#pad{bottom:80px}}
+  @media(max-width:760px){#locator{left:3%}#pad{left:auto;right:3%}}
   @media(max-width:760px){#locator,#pad{bottom:77px}body:has(aside:not(:empty)) #walk-ui :is(#locator,#pad){bottom:calc(31vh + 85px)}}
 
-  @media(pointer:coarse) and (min-width:761px){#locator{bottom:10px}#pad{left:calc(3% + 126px);right:auto;bottom:10px}}
-  @media(pointer:coarse) and (min-width:761px) and (max-width:1060px){#pad{left:96px;bottom:74px}}
-  @media(max-height:500px) and (min-width:761px){#locator{left:90px;bottom:74px}#pad{left:90px;bottom:130px}}
+  @media(max-height:580px) and (max-width:760px){
+    body:has(aside:not(:empty)) #locator canvas{display:none}
+  }
   </style>
-  <div id="locator"><select aria-label="切换室内位置"><option value="">房间直达</option>${stops.map(([name], i) => '<option value="' + i + '">' + shortcuts[i] + "　" + name + "</option>").join("")}</select><canvas width="${w}" height="${h}" title="点击平面图移动 · 上北下南"></canvas><small>WASD 移动 · 拖动环视</small></div>
+  <div id="locator">
+    <div class="floors">
+      <button data-floor="1" aria-label="前往一层入口">1F</button>
+      <button data-floor="2" aria-label="前往二层走廊">2F</button>
+      <button id="walk-stairs" title="定位到本层楼梯口，按住前进键走楼梯">找楼梯</button>
+    </div>
+    <select aria-label="切换室内位置"><option value="">房间直达</option>
+      <optgroup label="一层">${options(1)}</optgroup><optgroup label="二层">${options(2)}</optgroup>
+    </select>
+    <canvas width="${w}" height="${h}" title="点击平面图移动 · 上北下南 · 金色箭头为楼梯"></canvas>
+    <small>WASD 移动 · 拖动环视</small>
+  </div>
   <div id="pad">${["↑", "←", "↓", "→"].map((s, i) => '<button aria-label="' + ["前进", "向左", "后退", "向右"][i] + '">' + s + "</button>").join("")}</div>`;
   document.body.append(ui);
   const map = ui.querySelector("canvas"),
     ctx = map.getContext("2d"),
-    select = ui.querySelector("select");
+    select = ui.querySelector("select"),
+    floors = ui.querySelectorAll("[data-floor]"),
+    stairs = ui.querySelector("#walk-stairs");
   const keys = new Set();
-  let plan,
+  let floor = 1,
     active = false,
     drag = null,
     last = 0,
@@ -272,6 +397,30 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
     pitch = 0,
     redraw = true;
   const forward = new T.Vector3();
+  function setFloor(n, force = false) {
+    if (!force && floor === n) return;
+    floor = n;
+    map.width = floor === 2 ? w - px(-10) : w;
+    map.height = floor === 2 ? py(5.8) : h;
+    floors.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.floor === n)));
+    stairs.textContent = n === 1 ? "上楼梯口" : "下楼梯口";
+    onFloor(n);
+  }
+  function drawStairs() {
+    ctx.save();
+    ctx.translate(px((top + bottom) / 2), py(center));
+    ctx.scale(floor === 1 ? -1 : 1, 1);
+    ctx.fillStyle = "#bf752a";
+    ctx.fillRect(-54, -16, 108, 32);
+    ctx.fillStyle = "#fff6df";
+    ctx.fillRect(-37, -3, 58, 6);
+    ctx.beginPath();
+    ctx.moveTo(18, -12);
+    ctx.lineTo(41, 0);
+    ctx.lineTo(18, 12);
+    ctx.fill();
+    ctx.restore();
+  }
   function camera() {
     cam.rotation.set(pitch, yaw, 0, "YXZ");
     orbit.target
@@ -280,20 +429,28 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
     if (!redraw) return;
     redraw = false;
     ctx.clearRect(0, 0, map.width, map.height);
-    ctx.drawImage(plan.bitmap, 0, 0);
+    ctx.save();
+    ctx.translate(map.width - w, 0);
+    ctx.drawImage(plan(floor).bitmap, 0, 0);
     const { x, z } = cam.position;
-    const zone = zoneData.find(([, cx, cz, width, depth]) =>
-      Math.abs(cx - x) <= width / 2 && Math.abs(cz - z) <= depth / 2);
+    const zone = zoneData.find(([, cx, cz, width, depth], i) =>
+      stopFloor(i) === floor && Math.abs(cx - x) <= width / 2 && Math.abs(cz - z) <= depth / 2);
+    let label = zone?.[0] || (floor === 2 && z > 4 ? "阳台" : "房间");
+    if (onStairs(x, z, floor) && x < bottom && x > top)
+      label = "楼梯 · 第 " + Math.ceil(count * progress(x)) + " 级";
+    else if (Math.hypot(x - landing[floor][0], z - center) < 0.5) {
+      label = stops[floor + 17][0];
+      if (Math.sin(yaw) * (floor === 1 ? 1 : -1) > 0.96) label += " · 按住 ↑";
+    } else label += " · 切换";
+    if (select.options[0].text !== label) select.options[0].text = label;
     if (zone) {
-      const [name, cx, cz, width, depth] = zone;
-      const label = name + " · 切换";
-      if (select.options[0].text !== label) select.options[0].text = label;
+      const [, cx, cz, width, depth] = zone;
       ctx.fillStyle = "#15ad7e3b";
-      ctx.fillRect(plan.px(cx - width / 2), plan.py(cz - depth / 2),
+      ctx.fillRect(px(cx - width / 2), py(cz - depth / 2),
         width * scale, depth * scale);
     }
-    ctx.save();
-    ctx.translate(plan.px(cam.position.x), plan.py(cam.position.z));
+    drawStairs();
+    ctx.translate(px(x), py(z));
     ctx.rotate(-yaw);
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -310,19 +467,23 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
     ctx.stroke();
     ctx.restore();
   }
-  function teleport(i = -1) {
-    const target =
-      i === -1 ? ["入口", -0.04, 3.66, 1.93, 1.68, -0.215] : stops[i];
+  function teleport(i = -1, force = false) {
+    const target = i === -1 ? ["入口", -0.04, 3.66, 1.93, 1.68, -0.215] :
+      i === -2 ? ["二层走廊", 1.5, 0.93, 4.32, 2.79, -0.22] : stops[i];
     if (!active || !target) return;
     const [, x, z, tx, tz, p] = target,
-      spot = plan.closest(x, z);
+      n = i === -2 ? 2 : stopFloor(i),
+      spot = plan(n).closest(x, z);
     if (!spot) return;
-    cam.position.set(spot[0], 1.57, spot[1]);
+    cam.position.set(spot[0], levels[n] + eye, spot[1]);
     yaw = Math.atan2(spot[0] - tx, spot[1] - tz);
     pitch = p;
+    setFloor(n, force);
     redraw = true;
     camera();
   }
+  floors.forEach(b => b.onclick = () => teleport(-Number(b.dataset.floor)));
+  stairs.onclick = () => teleport(floor + 17);
   select.onchange = () => {
     if (select.value !== "") teleport(+select.value);
     select.value = "";
@@ -331,13 +492,15 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
   map.onclick = (e) => {
     const rect = map.getBoundingClientRect();
     const point = [
-      ((e.clientX - rect.left) / rect.width) * width + west,
-      ((e.clientY - rect.top) / rect.height) * depth + north,
+      (((e.clientX - rect.left) / rect.width) * map.width + w - map.width) / scale + west,
+      ((e.clientY - rect.top) / rect.height) * map.height / scale + north,
     ];
-    if (!plan.inside(...point)) return;
-    const pos = plan.closest(...point);
+    if (point[0] >= top && point[0] <= bottom && Math.abs(point[1] - center) <= halfWidth)
+      return teleport(floor + 17);
+    if (!plan(floor).inside(...point)) return;
+    const pos = plan(floor).closest(...point);
     if (pos) {
-      cam.position.set(pos[0], 1.57, pos[1]);
+      cam.position.set(pos[0], levels[floor] + eye, pos[1]);
       redraw = true;
       camera();
     }
@@ -415,27 +578,20 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
       r = automatic === null ? held(3) - held(1) : 0;
     automatic = null;
     if (f || r) {
-      // 按小步长逐轴推进；低帧率下也不会跨墙，并允许沿墙滑动。
-      const distance = (dt * 1.6) / Math.max(1, Math.hypot(f, r)),
-        steps = Math.max(1, Math.ceil(distance / 0.025));
-      const dx = ((Math.cos(yaw) * r - Math.sin(yaw) * f) * distance) / steps;
-      const dz = ((-Math.sin(yaw) * r - Math.cos(yaw) * f) * distance) / steps;
-      const p = cam.position;
-      for (let i = 0; i < steps; i++) {
-        if (plan.clear(p.x + dx, p.z)) p.x += dx;
-        if (plan.clear(p.x, p.z + dz)) p.z += dz;
-      }
+      const distance = (dt * 1.6) / Math.max(1, Math.hypot(f, r));
+      const dx = (Math.cos(yaw) * r - Math.sin(yaw) * f) * distance;
+      const dz = (-Math.sin(yaw) * r - Math.cos(yaw) * f) * distance;
+      setFloor(move(cam.position, floor, dx, dz));
       redraw = true;
     }
     camera();
   }
-  function enter() {
-    plan ??= makePlan(T, scene);
+  function enter(n = 1) {
     active = true;
     orbit.enabled = false;
     last = performance.now();
     document.body.classList.add("walking");
-    teleport();
+    teleport(n === 2 ? -2 : -1, true);
   }
   function exit() {
     active = false;
@@ -445,13 +601,6 @@ export function createWalk({ T, cam, orbit, scene, canvas, zoneData = [] }) {
     orbit.enabled = true;
     document.body.classList.remove("walking");
   }
-  function route(a, b, options) {
-    plan ??= makePlan(T, scene);
-    return plan.route(a, b, options);
-  }
-  function clearance(x, z) {
-    plan ??= makePlan(T, scene);
-    return plan.clearance(x, z);
-  }
-  return { enter, exit, tick, teleport, route, clearance, advance };
+  return { enter, exit, tick, teleport, route, route3D, clearance, advance,
+    get floor() { return floor; } };
 }
