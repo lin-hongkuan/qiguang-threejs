@@ -8,7 +8,7 @@ const shots = [
     "住户会眨眼、转头和抬手。沙发侧面的绿色按钮可以触发模拟求助。", "lin"],
   ["沿梯而上", "一层", 0, 1, 12, [-2.07, 2.41, 0.38], [-6.33, 1.66, 3.24], 48,
     "18 级橡木踏板通往二层。进入漫游后，选择楼梯口，按住前进键就能上楼。"],
-  ["午后书廊", "二层", 0, 2, 14, [-5.2, 4.65, 2.53], [-5, 4.08, 0.93], 76,
+  ["午后书廊", "二层", 0, 2, 14, [-5.2, 4.52, 2.51], [-5, 4.15, 0.93], 81,
     "跟随周先生穿过书廊。移动距离决定步相，走到尽头会减速、转身。", "zhou"],
   ["窗边茶席", "二层", 0, 2, 15, [2.62, 5.05, -0.12], [4.19, 3.82, -2.19], 51,
     "一张茶席、四只蒲团。东侧转角窗让茶室和庭院连起来。"],
@@ -48,36 +48,51 @@ export function createShowcase({ people, music, cinema, show, frameShot, respond
       '</div><div class="place">' + text + '</div><p>' + bio + '</p>' +
       (second ? '<div id="stride" class="readout"></div>' : "") +
       '<div class="row">' + button("wave", "挥手问好") +
-      (second ? button("motion", "停下脚步") : button("portrait", "面部特写")) +
-      '</div>' + (second ? button("track", "跟随镜头", true) : button("assist", "模拟紧急求助", true)));
+      button("portrait", "面部特写") +
+      '</div>' + (second ? '<div class="row">' + button("motion", "停下脚步") + button("track", "跟随镜头", true) + '</div>' : button("assist", "模拟紧急求助", true)));
     for (const name of ["lin", "zhou"]) {
       const b = $("person-" + name);
       b.classList.toggle("on", who === name);
       b.setAttribute("aria-pressed", String(who === name));
       b.onclick = () => peoplePanel(name);
     }
-    const focus = () => frameShot(shots[second ? 4 : 2], true);
+    let closeup = false;
+    const play = $("motion"), portrait = $("portrait");
+    function focus(greeting = false) {
+      if (closeup) {
+        const shot = second
+          ? ["", "", 0, 2, 11, [0, 4.88, 2.32], [0, 4.75, 0.93], 28, "", "portrait-zhou"]
+          : ["", "", 0, 1, 11, [0.04, 1.64, 3.65], [0.62, 1.50, 2.38], 27, "", "portrait"];
+        if (greeting) {
+          // 问候要同时看得见表情和抬起的手，镜头稍稍放宽。
+          shot[6][1] += 0.055;
+          shot[7] = 36;
+          if (!second) shot[6][0] += 0.095;
+        }
+        frameShot(shot, true);
+      } else frameShot(shots[second ? 4 : 2], true);
+      portrait.textContent = closeup ? "全身视角" : "面部特写";
+      portrait.setAttribute("aria-pressed", String(closeup));
+      if (play) play.textContent = people.walking ? "停下脚步" : "继续散步";
+    }
     focus();
     $("wave").onclick = () => {
-      focus();
+      focus(true);
       people.greet(who);
     };
+    portrait.onclick = () => {
+      closeup = !closeup;
+      if (second && closeup) people.setWalking(false);
+      focus();
+    };
     if (second) {
-      const play = $("motion");
-      function label() { play.textContent = people.walking ? "停下脚步" : "继续散步"; }
-      play.onclick = () => { people.setWalking(!people.walking); label(); };
-      label();
-      $("track").onclick = focus;
-    } else {
-      let closeup = false;
-      $("portrait").onclick = () => {
-        closeup = !closeup;
-        if (closeup) frameShot(["", "", 0, 1, 11, [0.08, 1.61, 3.83], [0.62, 1.43, 2.38], 31, "", "portrait"], true);
-        else focus();
-        $("portrait").textContent = closeup ? "全身视角" : "面部特写";
+      play.onclick = () => {
+        people.setWalking(!people.walking);
+        if (people.walking) closeup = false;
+        focus();
       };
-      $("assist").onclick = respond;
-    }
+      $("track").onclick = () => { closeup = false; focus(); };
+    } else $("assist").onclick = respond;
   }
   function audioUnavailable() {
     const hint = $("audio-note");

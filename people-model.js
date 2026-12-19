@@ -1,3 +1,4 @@
+import { dressMaterial } from "./people-material.js";
 import { readPerson } from "#residents";
 
 // 栖光角色包只用一套蒙皮和内嵌的 WebP。同步获得几何和骨架，纹理随后由浏览器解码。
@@ -64,14 +65,7 @@ export function personModel(T, variant) {
       vertexColors, roughness: p.roughnessFactor, metalness: p.metallicFactor,
       side: m.doubleSided ? T.DoubleSide : T.FrontSide,
     });
-    if (m.name.startsWith("hair-")) {
-      surface.forceSinglePass = true;
-      surface.onBeforeCompile = shader => {
-        shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>",
-          "#include <map_fragment>\n diffuseColor.rgb *= mix(0.39, 1., smoothstep(0.05, 0.89, diffuseColor.a));");
-      };
-      surface.customProgramCacheKey = () => "qiguang-hair";
-    }
+    dressMaterial(surface);
     return surface;
   }
 

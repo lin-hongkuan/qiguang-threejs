@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MeshoptSimplifier } from "three/addons/libs/meshopt_simplifier.module.js";
 import { BufferAttribute, BufferGeometry, DoubleSide, RepeatWrapping, Vector3 } from "three";
+import { accessories } from "./wardrobe.mjs";
 import { openForge, profiles, revision } from "./forge-source.mjs";
 
 const folder = process.argv[2];
@@ -22,6 +23,7 @@ const expressions = [
 
 for (const id of Object.keys(profiles)) {
   const model = await make(id);
+  accessories(model, id);
   const bytes = pack(model, id);
   writeFileSync(join(dst, id + ".glb"), bytes);
   console.log(id, "GLB", bytes.length, "字节");

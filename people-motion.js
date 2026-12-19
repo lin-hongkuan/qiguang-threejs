@@ -105,7 +105,7 @@ export function createPerformance(T, model, variant) {
     const t = clock % 11.7;
     const blink = a => smooth((t - a) / 0.066) - smooth((t - a - 0.086) / 0.122);
     const close = blink(1.93) + blink(5.27) + blink(5.61) + blink(9.43);
-    const smile = ((male ? 0.09 : 0.16) + 0.51 * hello) * (1 - alert);
+    const smile = ((male ? 0.085 : 0.135) + 0.397 * hello) * (1 - alert);
     for (const side of ["Left", "Right"]) {
       morph("eyeBlink" + side, close);
       morph("eyeWide" + side, 0.46 * alert * (1 - close));

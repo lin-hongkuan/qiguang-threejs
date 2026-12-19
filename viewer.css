@@ -135,6 +135,7 @@ footer button {height: 42px; padding: 0 16px}
 }
 #status {left: calc(var(--edge) - 8px); gap: 9px}
 #tip {right: calc(var(--edge) - 8px); pointer-events: none}
+#tip span:last-child {display: none}
 #status::before, #tags span::before {
   content: "";
   display: inline-block;
@@ -333,6 +334,7 @@ body:has(#metrics) #tags span::first-line {font-weight: 700; color: #bfeddc}
   #tags span::before {display: none}
   #tags span::after {height: 10px}
   #tags span em {font-size: 9px}
+  aside:has(#person-lin) {max-height: min(36vh,315px)}
   aside:has(#chapters) {max-height: min(40vh,345px)}
   .shot-id {border: 0; padding: 0}
   h3 {font-size: 19px; margin-top: 4px}
@@ -343,12 +345,11 @@ body:has(#metrics) #tags span::first-line {font-weight: 700; color: #bfeddc}
 }
 @media (max-width: 535px) {
   aside:has(#chapters) > .row:first-child {margin-bottom: 0}
-  aside:has(#person-lin) {max-height: min(36vh,315px)}
   .shot-id, .place {position: absolute; right: 56px; top: 18px}
 }
 /* 竖屏整栋视图上下留白充足，显示项目资料和触屏提示。 */
 @media (min-height: 690px) and (max-width: 760px) and (max-aspect-ratio: 3/5) {
-  body[data-mode="0"]:has(#levels [data-level="all"].on):has(aside:empty) {
+  body[data-mode="0"][data-level="all"]:has(aside:empty) {
     .identity .sub {
       display: grid;
       gap: 10px;
@@ -373,16 +374,17 @@ body:has(#metrics) #tags span::first-line {font-weight: 700; color: #bfeddc}
       transform: translateX(50%);
       bottom: calc(var(--bottom) + 73px);
       white-space: nowrap;
-      font-size: 0;
+      font-size: 12px;
       padding: 0;
       background: transparent;
       box-shadow: none;
-      color: inherit !important;
+      color: var(--touch-ink, var(--ink)) !important;
     }
-    #tip::before {content: "单指旋转　·　双指缩放　·　轻触查看"; font-size: 12px}
+    #tip span:first-child {display: none}
+    #tip span:last-child {display: inline}
   }
   body[style*="radial-gradient"] .identity .sub {color: white}
-  body[style*="radial-gradient"][data-mode="0"]:has(#levels [data-level="all"].on):has(aside:empty) #tip {color: white !important}
+  body[style*="radial-gradient"] {--touch-ink: white}
 }
 @media (max-width: 355px) {
   .identity strong {font-size: 18px}
@@ -397,7 +399,12 @@ body:has(#metrics) #tags span::first-line {font-weight: 700; color: #bfeddc}
   nav svg, footer svg {display: none}
   #levels {top: calc(var(--nav-top) + 46px)}
   #levels button, footer button {height: 30px}
-  aside {bottom: 48px}
+  aside, aside:has(#chapters,#person-lin) {bottom: 48px; max-height: 30vh}
+}
+@media (min-width: 630px) and (max-width: 760px) and (max-height: 550px) {
+  nav {right: calc(var(--edge) + 200px)}
+  #levels {left: auto; right: var(--edge); top: var(--nav-top); transform: none}
+  #levels button {padding: 0 9px; height: 32px}
 }
 @media (prefers-reduced-motion: reduce) {
   .march {animation: none}

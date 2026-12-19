@@ -1406,12 +1406,12 @@ const showcase = createShowcase({
     sceneFocus = kind || "tour";
     lens = angle;
     displayFloors();
-    follow = kind === "zhou";
+    follow = kind === "zhou" || kind === "portrait-zhou";
     const pos = [...eye], target = [...aim];
     if (follow) {
       target[0] = companion.position.x;
       pos[0] = target[0] - 0.20;
-      pos[2] = 2.48;
+      pos[2] = kind === "portrait-zhou" ? 2.32 : 2.51;
     }
     document.body.classList.add("closeup");
     framing();
@@ -1437,7 +1437,7 @@ const presets = [
 ];
 let mode = 0,
   view = 0,
-  labels = true,
+  labels = true, exteriorLabels = false,
   hour = 10,
   alarm = 0,
   vent = true,
@@ -1533,7 +1533,7 @@ function syncViewButtons() {
   document.body.dataset.level = selected;
   document.body.dataset.view = ["perspective", "plan", "walk", "exterior", "split"][view];
   document.querySelectorAll("footer button[data-view]").forEach(b => {
-    const on = b.dataset.view === "labels" ? labels : b.dataset.view === "tour" ? mode === 7 : Number(b.dataset.view) === view;
+    const on = b.dataset.view === "labels" ? (view === 3 && mode === 0 ? exteriorLabels : labels) : b.dataset.view === "tour" ? mode === 7 : Number(b.dataset.view) === view;
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
   });
@@ -1630,7 +1630,8 @@ const viewTools = [
 ];
 menu("footer", viewTools, i => {
   if (i === 3) {
-    labels = !labels;
+    if (view === 3 && !mode) exteriorLabels = !exteriorLabels;
+    else labels = !labels;
     tags();
     return;
   }
@@ -1664,6 +1665,7 @@ $("#full").onclick = () =>
     : document.documentElement.requestFullscreen();
 $("#reset").onclick = () => {
   labels = vent = pv = true;
+  exteriorLabels = false;
   people.reset();
   floor = 1;
   temp = 24;
@@ -1990,7 +1992,11 @@ function tags() {
   ]);
   if (view === 4) data = [["二层 · 128 m²", -10, 10.8, -5.7], ["一层 · 200 m²", -13.9, 2.4, 0]];
   if (view === 3)
-    data = mode !== 3 ? [] : [
+    data = !mode ? [
+      ["屋顶光伏", -2.7, 6.87, 0.6], ["映枫池", -12.6, 0.68, 8],
+      ["东庭泳池", 11, 0.78, 4.3], ["琴厅", 4.32, 4.44, 4],
+      ["客厅", 1.12, 1.74, 4.5],
+    ] : mode !== 3 ? [] : [
       ["屋顶光伏", -2, 6.72, 0],
       [mode === 3 && battery ? "储能 " + energyAt(hour, load, pv, battery).soc.toFixed(0) + "%" : "储能电池", 6.4, 1.2, 3.3],
     ];
@@ -2001,10 +2007,13 @@ function tags() {
     ];
   if(extended) data = mode===3 ?
     [["南翼集水沟",-1.63,3.22,6.4],["过滤器",-1.56,1.16,8.93],["蓄水池",3.45,-0.24,10.72],["喷灌",-5.5,0.45,10.14]] : [];
-  if (view === 2 || !labels || mode >= 5) data = [];
+  const showTags = view === 3 && !mode ? exteriorLabels : labels;
+  if (view === 2 || !showTags || mode >= 5) data = [];
   const tagsButton = $("#view-labels");
   tagsButton.disabled = mode >= 5 || (extended && mode !== 3) || view === 2;
-  tagsButton.classList.toggle("on", labels && !tagsButton.disabled);
+  const pressed = showTags && !tagsButton.disabled;
+  tagsButton.classList.toggle("on", pressed);
+  tagsButton.setAttribute("aria-pressed", String(pressed));
   $("#tags").innerHTML = "";
   rooms = data.map(([n, x, y, z]) => {
     let el = document.createElement("span");
@@ -2031,6 +2040,12 @@ function tags() {
       }
     };
     el.onclick = () => {
+      if (view === 3 && !mode) {
+        if (n === "屋顶光伏") return switchMode(3);
+        if (n === "客厅") return switchMode(6);
+        switchMode(7);
+        return showcase.tour(n === "映枫池" ? 1 : n === "琴厅" ? 6 : 8);
+      }
       if (view === 4) userView(0, n.startsWith("二层") ? 2 : 1);
       else if (n === "呼救按钮") $("#call").click();
       else if (n.startsWith("储能")) focusAt([12.7, 3.7, 4.2], [6.43, 1.31, 1.91]);
@@ -2258,7 +2273,7 @@ const bench = benchmark({
     const step = Math.floor(elapsed * (index === 2 ? zoneData.length : 10) / 30);
     if (index === 1) {
       const angle = elapsed * pi / 15, radius = 33 + 5 * Math.sin(angle * 3);
-      const [x, , z] = views[0][1];
+      const [x, , z] = views[3][1];
       cam.position.set(x + radius * Math.sin(angle), 22, z + radius * Math.cos(angle));
     } else if (index === 2) {
       if (lastStep !== step) walk.teleport(step % zoneData.length);

@@ -68,7 +68,7 @@ export function frameViewport({ cam, view, floor, pose, shift, lens, focus, pane
     oy += gain * center.y;
     cam.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * gain)));
   } else {
-    const aspect = focus === "portrait" || focus === "lin" || focus === "zhou" ? 0.81 :
+    const aspect = focus.startsWith("portrait") || focus === "lin" || focus === "zhou" ? 0.81 :
       focus === "keyboard" ? 1.45 : 1.27;
     const coverage = Math.max(0.93, 0.78 * h / height, h * aspect / width);
     cam.fov = T.MathUtils.radToDeg(2 * Math.atan(
