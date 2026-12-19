@@ -53,6 +53,11 @@ def verify(page):
       render();
       expect(get("body > canvas").getContext("webgl2"), "WebGL 2");
       checkView("all", "exterior");
+      view("labels");
+      expect(all("#tags span").length === 5, "整栋五处可操作标注");
+      contains("#tags", "东庭泳池");
+      view("labels");
+      expect(!get("#tags").children.length, "隐藏外景标注");
       level("split");
       render();
       checkView("split", "split");
@@ -252,6 +257,15 @@ def verify(page):
       click("#motion");
       contains("#motion", "停下脚步");
       expect(stride() > stopped, "重新起步");
+      click("#portrait");
+      render();
+      contains("#motion", "继续散步");
+      contains("#portrait", "全身视角");
+      const still = stride();
+      click("#wave");
+      expect(stride() === still, "周先生特写问候时保持原位");
+      click("#track");
+      contains("#portrait", "面部特写");
       click("#person-lin");
       click("#assist");
       contains("#result", "客厅紧急求助");
