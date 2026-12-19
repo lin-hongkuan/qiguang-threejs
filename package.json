@@ -5,10 +5,17 @@
     "three": "^0.187.0"
   },
   "name": "qiguang",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node --test"
+    "test": "node --test",
+    "people": "node tools/build-residents.mjs"
   },
-  "type": "module"
+  "type": "module",
+  "imports": {
+    "#residents": {
+      "browser": "./people-inline.js",
+      "default": "./tools/read-people.mjs"
+    }
+  }
 }
